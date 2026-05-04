@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
+import Link from "next/link";
 
 import { DesignGenerator } from "./DesignGenerator";
 import { EditorCanvas } from "./EditorCanvas";
@@ -236,6 +237,60 @@ export function PickguardVisualizer() {
           onStickerTransformChange={setStickerTransform}
           onStringOverlayChange={setStringOverlay}
         />
+      </section>
+
+      <section className="visualizer-seo" aria-labelledby="pickguard-seo-title">
+        <div className="visualizer-seo-copy">
+          <p className="eyebrow">Custom pickguard mockups</p>
+          <h2 id="pickguard-seo-title">
+            Design a custom guitar pickguard before you cut, print, or order one
+          </h2>
+          <p>
+            GuitarCanvas works as a custom guitar pickguard designer for players
+            who want to preview artwork, material color, and rough placement on
+            a real guitar photo before making the next step.
+          </p>
+        </div>
+
+        <div className="seo-feature-grid">
+          <article className="seo-feature">
+            <h3>For Strat mockups</h3>
+            <p>
+              Use it as a strat pickguard designer when you want to compare
+              tortoise, pearloid, paisley, floral, or printed pickguard ideas on
+              a Strat-style guitar.
+            </p>
+          </article>
+          <article className="seo-feature">
+            <h3>For Telecaster ideas</h3>
+            <p>
+              Use it as a telecaster pickguard designer by uploading a Tele
+              photo and placing your pickguard image in the editor.
+            </p>
+          </article>
+          <article className="seo-feature">
+            <h3>Current export support</h3>
+            <p>
+              Current version exports visual mockups and print references only.
+              CNC-ready templates and exact screw-hole cutting accuracy are not
+              supported yet.
+            </p>
+          </article>
+        </div>
+
+        <nav className="seo-related-links" aria-label="Related pickguard pages">
+          <span>Related pickguard pages</span>
+          <Link href="/strat-pickguard-designer">Strat pickguard designer</Link>
+          <Link href="/telecaster-pickguard-designer">
+            Telecaster pickguard designer
+          </Link>
+          <Link href="/custom-guitar-pickguard-designer">
+            Custom guitar pickguard designer
+          </Link>
+          <Link href="/guitar-pickguard-visualizer">
+            Guitar pickguard visualizer
+          </Link>
+        </nav>
       </section>
     </main>
   );

@@ -1,4 +1,14 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+
+export const metadata: Metadata = {
+  title: "AI Guitar Pickguard Visualizer",
+  description:
+    "Open GuitarCanvas to design custom guitar pickguard mockups, preview them on a guitar photo, and export visual references.",
+  alternates: {
+    canonical: "/",
+  },
+};
 
 export default function HomePage() {
   return (

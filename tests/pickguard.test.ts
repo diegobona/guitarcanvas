@@ -1278,6 +1278,56 @@ describe("visualizer copy", () => {
     assert.match(exporters, /renderedLines/);
     assert.match(exporters, /getStagePointInPhoto/);
   });
+
+  it("ships launch SEO basics for the pickguard visualizer", () => {
+    const layout = readFileSync("app/layout.tsx", "utf8");
+    const page = readFileSync("app/pickguard-visualizer/page.tsx", "utf8");
+    const visualizer = readFileSync(
+      "components/pickguard/PickguardVisualizer.tsx",
+      "utf8",
+    );
+
+    assert.match(layout, /metadataBase/);
+    assert.match(layout, /title:\s*\{/);
+    assert.match(page, /AI Guitar Pickguard Visualizer \| Custom Strat & Tele Pickguard Mockups/);
+    assert.match(page, /application\/ld\+json/);
+    assert.match(page, /WebApplication/);
+    assert.match(page, /FAQPage/);
+    assert.match(visualizer, /custom guitar pickguard designer/);
+    assert.match(visualizer, /strat pickguard designer/);
+    assert.match(visualizer, /telecaster pickguard designer/);
+    assert.match(visualizer, /Related pickguard pages/);
+    assert.match(visualizer, /seo-related-links/);
+    assert.doesNotMatch(visualizer, /seo-link-row/);
+  });
+
+  it("provides robots, sitemap, and first long-tail SEO landing pages", () => {
+    const robots = readFileSync("app/robots.ts", "utf8");
+    const sitemap = readFileSync("app/sitemap.ts", "utf8");
+    const seoPages = readFileSync("lib/seo/pages.ts", "utf8");
+    const dynamicPage = readFileSync("app/[slug]/page.tsx", "utf8");
+
+    assert.match(robots, /sitemap/);
+    assert.match(sitemap, /pickguard-visualizer/);
+
+    for (const slug of [
+      "strat-pickguard-designer",
+      "telecaster-pickguard-designer",
+      "custom-guitar-pickguard-designer",
+      "guitar-pickguard-visualizer",
+    ]) {
+      assert.match(seoPages, new RegExp(slug));
+      assert.match(sitemap, new RegExp(slug));
+    }
+
+    assert.match(dynamicPage, /generateStaticParams/);
+    assert.match(dynamicPage, /generateMetadata/);
+    assert.match(dynamicPage, /Open the pickguard visualizer/);
+    assert.match(dynamicPage, /page\.toolHref/);
+    assert.match(seoPages, /toolHref/);
+    assert.match(seoPages, /\/pickguard-visualizer\/\?intent=strat/);
+    assert.match(seoPages, /\/pickguard-visualizer\/\?intent=telecaster/);
+  });
 });
 
 type TestPixel = {
