@@ -25,9 +25,14 @@ import {
   removeNeutralEdgeFringePixels,
   selectPointSegmentationMask,
 } from "../lib/pickguard/manualCutout";
-import { buildStringOverlaySvg, buildSvgPackage } from "../lib/pickguard/exporters";
+import {
+  buildStickerSvgPackage,
+  buildStringOverlaySvg,
+  buildSvgPackage,
+} from "../lib/pickguard/exporters";
 import {
   clampStringGuidePoint,
+  getContainedPhotoFrame,
   getInitialStringOverlay,
 } from "../lib/pickguard/geometry";
 
@@ -86,10 +91,16 @@ describe("string overlay builder", () => {
   it("starts string handles near the guitar center instead of photo edges", () => {
     const overlay = getInitialStringOverlay({ width: 800, height: 1200 });
 
-    assert.equal(overlay.start.y, 408);
-    assert.equal(overlay.end.y, 528);
+    assert.equal(overlay.start.y, 360);
+    assert.equal(overlay.end.y, 456);
     assert.ok(overlay.start.y > 300);
-    assert.ok(overlay.end.y < 600);
+    assert.ok(overlay.end.y < 500);
+  });
+
+  it("keeps default virtual strings shorter so they do not run into the lower body", () => {
+    const overlay = getInitialStringOverlay({ width: 800, height: 1200 });
+
+    assert.equal(overlay.extension, 360);
   });
 
   it("defaults virtual strings to a narrower vertical guide", () => {
@@ -106,10 +117,10 @@ describe("string overlay builder", () => {
       { x: 400, y: 1180 },
     );
 
-    assert.equal(clamped.y, 624);
+    assert.equal(clamped.y, 552);
   });
 
-  it("draws extended strings above the pickguard layer for mockups", () => {
+  it("extends virtual strings upward only and stops at the lower guide", () => {
     const svg = buildStringOverlaySvg({
       enabled: true,
       count: 6,
@@ -125,7 +136,7 @@ describe("string overlay builder", () => {
     assert.match(svg, /stroke="#f3ead8"/);
     assert.match(svg, /data-layer="strings-above-pickguard"/);
     assert.match(svg, /y1="-110"/);
-    assert.match(svg, /y2="980"/);
+    assert.match(svg, /y2="520"/);
   });
 
   it("defaults virtual string visibility from the pickguard upload source", () => {
@@ -146,6 +157,35 @@ describe("string overlay builder", () => {
     assert.match(uploadPanel, /onPhotoLoaded\(manualPhoto, "guitar"\)/);
     assert.match(visualizer, /sourceMode === "single"/);
     assert.match(editorCanvas, /Show virtual strings/);
+  });
+
+  it("maps editor coordinates to the contained photo area, not the full wide stage", () => {
+    const frame = getContainedPhotoFrame(
+      { width: 1800, height: 1000 },
+      { width: 768, height: 1244 },
+    );
+
+    assert.equal(frame.width, 617.36);
+    assert.equal(frame.height, 1000);
+    assert.equal(frame.x, 591.32);
+    assert.equal(frame.y, 0);
+    assert.equal(frame.ratio, 0.80386);
+  });
+
+  it("packages uploaded pickguard cutouts with an alpha mask for generated patterns", () => {
+    const pickguardPhoto = {
+      dataUrl: "data:image/png;base64,pickguard",
+      name: "guard.png",
+      width: 640,
+      height: 480,
+    };
+    const design = generateDesigns("red paisley")[0];
+    const svg = buildStickerSvgPackage({ pickguardPhoto, overlayDesign: design });
+
+    assert.match(svg, /mask-type="alpha"/);
+    assert.match(svg, /id="uploaded-pickguard-alpha"/);
+    assert.match(svg, new RegExp(pickguardPhoto.dataUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+    assert.match(svg, new RegExp(design.imageDataUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   });
 });
 
@@ -1061,6 +1101,154 @@ describe("visualizer copy", () => {
     assert.match(editorCanvas, /WebkitMaskImage/);
     assert.match(editorCanvas, /maskImage/);
     assert.match(editorCanvas, /pickguardPhoto\.dataUrl/);
+  });
+
+  it("wires every export action instead of leaving placeholders disabled", () => {
+    const exportPanel = readFileSync(
+      "components/pickguard/ExportPanel.tsx",
+      "utf8",
+    );
+    const visualizer = readFileSync(
+      "components/pickguard/PickguardVisualizer.tsx",
+      "utf8",
+    );
+
+    assert.doesNotMatch(exportPanel, /\n\s+disabled\n/);
+    assert.match(visualizer, /exportMockupJpg/);
+    assert.match(visualizer, /exportTransparentPng/);
+    assert.match(visualizer, /exportPrintablePdf/);
+    assert.match(visualizer, /exportSvgPackage/);
+    assert.doesNotMatch(visualizer, /onExportPdf=\{\(\) => Promise\.resolve\(\)\}/);
+    assert.doesNotMatch(visualizer, /onExportPng=\{\(\) => Promise\.resolve\(\)\}/);
+    assert.doesNotMatch(visualizer, /onExportSvg=\{\(\) => Promise\.resolve\(\)\}/);
+  });
+
+  it("renders uploaded-pickguard mockup JPGs through canvas instead of SVG masks", () => {
+    const exporters = readFileSync(
+      "lib/pickguard/exporters.ts",
+      "utf8",
+    );
+
+    assert.match(exporters, /renderStickerMockupToCanvas\(input\)/);
+    assert.match(exporters, /globalCompositeOperation = "source-atop"/);
+    assert.match(exporters, /context\.rotate\(toRadians\(stickerTransform\.rotation\)\)/);
+    assert.doesNotMatch(
+      exporters,
+      /"pickguardPhoto" in input\s*\?\s*buildStickerMockupSvg\(input\)/,
+    );
+  });
+
+  it("exports uploaded pickguards from the rendered editor layout, not recomputed size", () => {
+    const visualizer = readFileSync(
+      "components/pickguard/PickguardVisualizer.tsx",
+      "utf8",
+    );
+    const editorCanvas = readFileSync(
+      "components/pickguard/EditorCanvas.tsx",
+      "utf8",
+    );
+
+    assert.match(visualizer, /renderedStickerTransform/);
+    assert.match(visualizer, /renderedStickerTransform \?\? stickerTransform/);
+    assert.match(editorCanvas, /onRenderedStickerTransformChange/);
+    assert.match(editorCanvas, /type RenderedStickerTransform/);
+    assert.match(editorCanvas, /getCssPixel\(stickerElement, "width"\)/);
+    assert.match(editorCanvas, /width: widthPx \/ photoFrame\.ratio/);
+    assert.match(editorCanvas, /height: heightPx \/ photoFrame\.ratio/);
+    assert.match(editorCanvas, /x: \(leftPx - photoFrame\.x\) \/ photoFrame\.ratio/);
+
+    const exporters = readFileSync(
+      "lib/pickguard/exporters.ts",
+      "utf8",
+    );
+    assert.match(exporters, /getPreviewStickerSize/);
+    assert.match(exporters, /"width" in stickerTransform/);
+  });
+
+  it("treats png, pdf, and svg exports as current editor previews", () => {
+    const visualizer = readFileSync(
+      "components/pickguard/PickguardVisualizer.tsx",
+      "utf8",
+    );
+    const exportPanel = readFileSync(
+      "components/pickguard/ExportPanel.tsx",
+      "utf8",
+    );
+    const exporters = readFileSync(
+      "lib/pickguard/exporters.ts",
+      "utf8",
+    );
+
+    assert.match(exportPanel, /Export Preview PNG/);
+    assert.match(exportPanel, /Export Print Reference PDF/);
+    assert.match(exportPanel, /Export Preview SVG/);
+    assert.doesNotMatch(exportPanel, /Export Transparent PNG/);
+    assert.doesNotMatch(exportPanel, /Export SVG Package/);
+
+    for (const exporterName of [
+      "exportTransparentPng",
+      "exportPrintablePdf",
+      "exportSvgPackage",
+    ]) {
+      assert.match(
+        visualizer,
+        new RegExp(
+          `${exporterName}\\(\\{[\\s\\S]*photo,[\\s\\S]*pickguardPhoto,[\\s\\S]*stickerTransform: renderedStickerTransform \\?\\? stickerTransform`,
+        ),
+      );
+    }
+
+    assert.match(exporters, /type PreviewExportInput = StickerMockupExportInput/);
+    assert.match(exporters, /exportTransparentPng\(input: PreviewExportInput\)/);
+    assert.match(exporters, /exportPrintablePdf\(input: PreviewExportInput\)/);
+    assert.match(exporters, /exportSvgPackage\(input: PreviewExportInput\)/);
+    assert.match(exporters, /buildPreviewSvg\(input\)/);
+    assert.match(exporters, /renderPreviewToCanvas\(input\)/);
+  });
+
+  it("exports from the current editor layout instead of a browser screenshot", () => {
+    const visualizer = readFileSync(
+      "components/pickguard/PickguardVisualizer.tsx",
+      "utf8",
+    );
+    const editorCanvas = readFileSync(
+      "components/pickguard/EditorCanvas.tsx",
+      "utf8",
+    );
+    const exporters = readFileSync(
+      "lib/pickguard/exporters.ts",
+      "utf8",
+    );
+
+    assert.match(visualizer, /previewStageRef/);
+    assert.match(visualizer, /previewElement: previewStageRef\.current/);
+    assert.match(editorCanvas, /onPreviewStageChange/);
+    assert.match(exporters, /renderPreviewElementToCanvas/);
+    assert.match(exporters, /readRenderedStickerTransformFromPreview/);
+    assert.match(exporters, /\.pickguard-photo-overlay/);
+    assert.match(exporters, /getCssPixel/);
+    assert.doesNotMatch(exporters, /html2canvas/);
+    assert.match(
+      exporters,
+      /input\.previewElement\s*\?\s*await renderPreviewElementToCanvas\(input\)/,
+    );
+  });
+
+  it("normalizes editor-layout exports from the original photo canvas", () => {
+    const exporters = readFileSync(
+      "lib/pickguard/exporters.ts",
+      "utf8",
+    );
+
+    assert.match(exporters, /getContainedPhotoFrame/);
+    assert.match(
+      exporters,
+      /context\.drawImage\(guitarImage,\s*0,\s*0,\s*canvas\.width,\s*canvas\.height\)/,
+    );
+    assert.match(
+      exporters,
+      /stickerTransform: renderedStickerTransform/,
+    );
   });
 });
 

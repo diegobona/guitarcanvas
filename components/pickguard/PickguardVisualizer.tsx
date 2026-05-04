@@ -1,18 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { DesignGenerator } from "./DesignGenerator";
 import { EditorCanvas } from "./EditorCanvas";
 import { ExportPanel } from "./ExportPanel";
 import { UploadPanel, type PickguardSourceMode } from "./UploadPanel";
 import { getTemplateById } from "@/lib/pickguard/templates";
-import { exportMockupJpg } from "@/lib/pickguard/exporters";
+import {
+  exportMockupJpg,
+  exportPrintablePdf,
+  exportSvgPackage,
+  exportTransparentPng,
+} from "@/lib/pickguard/exporters";
 import {
   getInitialStringOverlay,
   getInitialStickerTransform,
   getInitialTransform,
   type PickguardTransform,
+  type RenderedStickerTransform,
   type StickerTransform,
   type StringOverlay,
   type UploadedPhoto,
@@ -44,6 +50,9 @@ export function PickguardVisualizer() {
     rotation: 0,
   });
   const [stringOverlay, setStringOverlay] = useState<StringOverlay | null>(null);
+  const [renderedStickerTransform, setRenderedStickerTransform] =
+    useState<RenderedStickerTransform | null>(null);
+  const previewStageRef = useRef<HTMLDivElement | null>(null);
   const [pickguardPhotoSourceMode, setPickguardPhotoSourceMode] =
     useState<PickguardSourceMode>("single");
   const [exporting, setExporting] = useState<string | null>(null);
@@ -54,10 +63,15 @@ export function PickguardVisualizer() {
   const activeDesign =
     applyGeneratedDesign && pickguardPhoto ? selectedDesign : null;
 
+  const handlePreviewStageChange = useCallback((element: HTMLDivElement | null) => {
+    previewStageRef.current = element;
+  }, []);
+
   function handlePhotoLoaded(nextPhoto: UploadedPhoto) {
     setPhoto(nextPhoto);
     setTransform(getInitialTransform(nextPhoto));
     setStickerTransform(getInitialStickerTransform(nextPhoto));
+    setRenderedStickerTransform(null);
     setStringOverlay({
       ...getInitialStringOverlay(nextPhoto),
       enabled: pickguardPhotoSourceMode === "single",
@@ -69,6 +83,7 @@ export function PickguardVisualizer() {
     sourceMode?: PickguardSourceMode,
   ) {
     setPickguardPhoto(nextPhoto);
+    setRenderedStickerTransform(null);
     if (sourceMode) {
       setPickguardPhotoSourceMode(sourceMode);
     }
@@ -155,15 +170,55 @@ export function PickguardVisualizer() {
                   photo,
                   template,
                   pickguardPhoto,
-                  stickerTransform,
+                  previewElement: previewStageRef.current,
+                  stickerTransform: renderedStickerTransform ?? stickerTransform,
                   overlayDesign: activeDesign ?? undefined,
                   stringOverlay: stringOverlay ?? undefined,
                 }),
               );
             }}
-            onExportPdf={() => Promise.resolve()}
-            onExportPng={() => Promise.resolve()}
-            onExportSvg={() => Promise.resolve()}
+            onExportPdf={() => {
+              if (!photo || !pickguardPhoto) return Promise.resolve();
+              return runExport("pdf", () =>
+                exportPrintablePdf({
+                  photo,
+                  template,
+                  pickguardPhoto,
+                  previewElement: previewStageRef.current,
+                  stickerTransform: renderedStickerTransform ?? stickerTransform,
+                  overlayDesign: activeDesign ?? undefined,
+                  stringOverlay: stringOverlay ?? undefined,
+                }),
+              );
+            }}
+            onExportPng={() => {
+              if (!photo || !pickguardPhoto) return Promise.resolve();
+              return runExport("png", () =>
+                exportTransparentPng({
+                  photo,
+                  template,
+                  pickguardPhoto,
+                  previewElement: previewStageRef.current,
+                  stickerTransform: renderedStickerTransform ?? stickerTransform,
+                  overlayDesign: activeDesign ?? undefined,
+                  stringOverlay: stringOverlay ?? undefined,
+                }),
+              );
+            }}
+            onExportSvg={() => {
+              if (!photo || !pickguardPhoto) return Promise.resolve();
+              return runExport("svg", () =>
+                exportSvgPackage({
+                  photo,
+                  template,
+                  pickguardPhoto,
+                  previewElement: previewStageRef.current,
+                  stickerTransform: renderedStickerTransform ?? stickerTransform,
+                  overlayDesign: activeDesign ?? undefined,
+                  stringOverlay: stringOverlay ?? undefined,
+                }),
+              );
+            }}
           />
         </div>
 
@@ -175,6 +230,8 @@ export function PickguardVisualizer() {
           transform={transform}
           stickerTransform={stickerTransform}
           stringOverlay={stringOverlay}
+          onPreviewStageChange={handlePreviewStageChange}
+          onRenderedStickerTransformChange={setRenderedStickerTransform}
           onTransformChange={setTransform}
           onStickerTransformChange={setStickerTransform}
           onStringOverlayChange={setStringOverlay}

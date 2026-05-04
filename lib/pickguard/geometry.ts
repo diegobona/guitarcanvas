@@ -16,6 +16,11 @@ export type PickguardTransform = {
 
 export type StickerTransform = PickguardTransform;
 
+export type RenderedStickerTransform = StickerTransform & {
+  width: number;
+  height: number;
+};
+
 export type Point = {
   x: number;
   y: number;
@@ -47,6 +52,25 @@ type PickguardImageBounds = {
   width: number;
   height: number;
 };
+
+type PickguardContainerBounds = PickguardImageBounds;
+
+export function getContainedPhotoFrame(
+  container: PickguardContainerBounds,
+  photo: PickguardImageBounds,
+) {
+  const ratio = Math.min(container.width / photo.width, container.height / photo.height);
+  const width = photo.width * ratio;
+  const height = photo.height * ratio;
+
+  return {
+    x: round((container.width - width) / 2),
+    y: round((container.height - height) / 2),
+    width: round(width),
+    height: round(height),
+    ratio: roundTo(ratio, 5),
+  };
+}
 
 export function getInitialTransform(photo: PickguardImageBounds) {
   return {
@@ -80,12 +104,12 @@ export function getInitialStringOverlay(photo: PickguardImageBounds): StringOver
   return {
     enabled: true,
     count: 6,
-    start: { x: round(photo.width * 0.5), y: round(photo.height * 0.34) },
-    end: { x: round(photo.width * 0.5), y: round(photo.height * 0.44) },
+    start: { x: round(photo.width * 0.5), y: round(photo.height * 0.3) },
+    end: { x: round(photo.width * 0.5), y: round(photo.height * 0.38) },
     spread: Math.max(42, photo.width * 0.1),
     opacity: 0.78,
     width: Math.max(1.4, photo.width * 0.0022),
-    extension: Math.max(photo.width, photo.height) * 0.55,
+    extension: Math.max(photo.width, photo.height) * 0.3,
   };
 }
 
@@ -95,7 +119,7 @@ export function clampStringGuidePoint(
 ): Point {
   return {
     x: clamp(point.x, 0, photo.width),
-    y: clamp(point.y, photo.height * 0.18, photo.height * 0.52),
+    y: clamp(point.y, photo.height * 0.18, photo.height * 0.46),
   };
 }
 
@@ -105,4 +129,9 @@ function clamp(value: number, min: number, max: number) {
 
 function round(value: number) {
   return Math.round(value * 100) / 100;
+}
+
+function roundTo(value: number, digits: number) {
+  const multiplier = 10 ** digits;
+  return Math.round(value * multiplier) / multiplier;
 }

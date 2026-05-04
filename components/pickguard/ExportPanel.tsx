@@ -25,7 +25,7 @@ export function ExportPanel({
       <div className="export-grid">
         <button
           className="secondary-button"
-          disabled
+          disabled={disabled || exporting !== null}
           type="button"
           onClick={() => void onExportMockup()}
         >
@@ -34,21 +34,21 @@ export function ExportPanel({
         </button>
         <button
           className="secondary-button"
-          disabled
+          disabled={disabled || exporting !== null}
           type="button"
           onClick={() => void onExportPng()}
         >
           <FileImage aria-hidden size={17} />
-          {exporting === "png" ? "Exporting..." : "Export Transparent PNG"}
+          {exporting === "png" ? "Exporting..." : "Export Preview PNG"}
         </button>
         <button
           className="secondary-button"
-          disabled
+          disabled={disabled || exporting !== null}
           type="button"
           onClick={() => void onExportPdf()}
         >
           <FileText aria-hidden size={17} />
-          {exporting === "pdf" ? "Exporting..." : "Export Printable PDF"}
+          {exporting === "pdf" ? "Exporting..." : "Export Print Reference PDF"}
         </button>
         <button
           className="secondary-button"
@@ -57,7 +57,7 @@ export function ExportPanel({
           onClick={() => void onExportSvg()}
         >
           <Code2 aria-hidden size={17} />
-          {exporting === "svg" ? "Exporting..." : "Export SVG Package"}
+          {exporting === "svg" ? "Exporting..." : "Export Preview SVG"}
         </button>
       </div>
       <p className="export-current-version-note">

@@ -4,6 +4,7 @@ import { RotateCcw } from "lucide-react";
 import {
   type PointerEvent as ReactPointerEvent,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -11,12 +12,14 @@ import {
 
 import {
   clampStringGuidePoint,
+  getContainedPhotoFrame,
   getInitialStringOverlay,
   getPickguardBaseSize,
   getInitialStickerTransform,
   getStickerBaseSize,
   type Point,
   type PickguardTransform,
+  type RenderedStickerTransform,
   type StickerTransform,
   type StringOverlay,
   type UploadedPhoto,
@@ -33,6 +36,8 @@ type EditorCanvasProps = {
   stickerTransform: StickerTransform;
   stringOverlay: StringOverlay | null;
   onTransformChange: (transform: PickguardTransform) => void;
+  onPreviewStageChange: (element: HTMLDivElement | null) => void;
+  onRenderedStickerTransformChange: (transform: RenderedStickerTransform | null) => void;
   onStickerTransformChange: (transform: StickerTransform) => void;
   onStringOverlayChange: (overlay: StringOverlay) => void;
 };
@@ -58,28 +63,43 @@ export function EditorCanvas({
   stickerTransform,
   stringOverlay,
   onTransformChange,
+  onPreviewStageChange,
+  onRenderedStickerTransformChange,
   onStickerTransformChange,
   onStringOverlayChange,
 }: EditorCanvasProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const stickerOverlayRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<DragState | null>(null);
   const stringDragRef = useRef<StringDragState | null>(null);
-  const [stageWidth, setStageWidth] = useState(900);
+  const [stageSize, setStageSize] = useState({ width: 900, height: 900 });
 
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
 
     const observer = new ResizeObserver((entries) => {
-      const width = entries[0]?.contentRect.width;
-      if (width) setStageWidth(width);
+      const rect = entries[0]?.contentRect;
+      if (rect?.width && rect.height) {
+        setStageSize({ width: rect.width, height: rect.height });
+      }
     });
     observer.observe(stage);
 
     return () => observer.disconnect();
   }, []);
 
-  const ratio = photo ? stageWidth / photo.width : 1;
+  useEffect(() => {
+    onPreviewStageChange(stageRef.current);
+
+    return () => onPreviewStageChange(null);
+  }, [photo, onPreviewStageChange]);
+
+  const photoFrame = useMemo(
+    () => (photo ? getContainedPhotoFrame(stageSize, photo) : null),
+    [photo, stageSize],
+  );
+  const ratio = photoFrame?.ratio ?? 1;
   const base = useMemo(
     () => (photo ? getPickguardBaseSize(template, photo) : null),
     [photo, template],
@@ -93,6 +113,53 @@ export function EditorCanvas({
   );
   const viewBox = parseViewBox(template.viewBox);
   const clipId = `editor-clip-${template.id}`;
+
+  useLayoutEffect(() => {
+    if (!photo || !pickguardPhoto || !photoFrame) {
+      onRenderedStickerTransformChange(null);
+      return;
+    }
+
+    const frameId = window.requestAnimationFrame(() => {
+      const stickerElement = stickerOverlayRef.current;
+
+      if (!stickerElement) {
+        onRenderedStickerTransformChange(null);
+        return;
+      }
+
+      const leftPx = getCssPixel(stickerElement, "left");
+      const topPx = getCssPixel(stickerElement, "top");
+      const widthPx = getCssPixel(stickerElement, "width");
+      const heightPx = getCssPixel(stickerElement, "height");
+
+      if (
+        leftPx === null ||
+        topPx === null ||
+        widthPx === null ||
+        heightPx === null
+      ) {
+        onRenderedStickerTransformChange(null);
+        return;
+      }
+
+      onRenderedStickerTransformChange({
+        ...stickerTransform,
+        x: (leftPx - photoFrame.x) / photoFrame.ratio,
+        y: (topPx - photoFrame.y) / photoFrame.ratio,
+        width: widthPx / photoFrame.ratio,
+        height: heightPx / photoFrame.ratio,
+      });
+    });
+
+    return () => window.cancelAnimationFrame(frameId);
+  }, [
+    photo,
+    photoFrame,
+    pickguardPhoto,
+    stickerTransform,
+    onRenderedStickerTransformChange,
+  ]);
 
   useEffect(() => {
     if (!photo || !stringOverlay) return;
@@ -168,12 +235,12 @@ export function EditorCanvas({
 
   function toPhotoPoint(clientX: number, clientY: number): Point | null {
     const stage = stageRef.current;
-    if (!photo || !stage) return null;
+    if (!photo || !stage || !photoFrame) return null;
     const rect = stage.getBoundingClientRect();
 
     return {
-      x: clamp((clientX - rect.left) / ratio, 0, photo.width),
-      y: clamp((clientY - rect.top) / ratio, 0, photo.height),
+      x: clamp((clientX - rect.left - photoFrame.x) / ratio, 0, photo.width),
+      y: clamp((clientY - rect.top - photoFrame.y) / ratio, 0, photo.height),
     };
   }
 
@@ -230,14 +297,15 @@ export function EditorCanvas({
               draggable={false}
               src={photo.dataUrl}
             />
-            {pickguardPhoto && stickerBase ? (
+            {pickguardPhoto && stickerBase && photoFrame ? (
               <div
                 className="pickguard-photo-overlay"
+                ref={stickerOverlayRef}
                 role="button"
                 tabIndex={0}
                 style={{
-                  left: stickerTransform.x * ratio,
-                  top: stickerTransform.y * ratio,
+                  left: photoFrame.x + stickerTransform.x * ratio,
+                  top: photoFrame.y + stickerTransform.y * ratio,
                   width: stickerBase.width * ratio,
                   height: stickerBase.height * ratio,
                   transform: `translate(-50%, -50%) rotate(${stickerTransform.rotation}deg) scale(${stickerTransform.scale})`,
@@ -276,14 +344,14 @@ export function EditorCanvas({
                 <span className="transform-handle handle-se" />
               </div>
             ) : null}
-            {design && base && !pickguardPhoto ? (
+            {design && base && !pickguardPhoto && photoFrame ? (
               <div
                 className="pickguard-overlay"
                 role="button"
                 tabIndex={0}
                 style={{
-                  left: transform.x * ratio,
-                  top: transform.y * ratio,
+                  left: photoFrame.x + transform.x * ratio,
+                  top: photoFrame.y + transform.y * ratio,
                   width: base.width * ratio,
                   height: base.height * ratio,
                   transform: `translate(-50%, -50%) rotate(${transform.rotation}deg) scale(${transform.scale})`,
@@ -332,10 +400,10 @@ export function EditorCanvas({
                 <span className="transform-handle handle-se" />
               </div>
             ) : null}
-            {pickguardPhoto && stringOverlay?.enabled ? (
+            {pickguardPhoto && stringOverlay?.enabled && photoFrame ? (
               <StringOverlayLayer
+                frame={photoFrame}
                 overlay={stringOverlay}
-                ratio={ratio}
                 onHandlePointerDown={handleStringPointerDown}
               />
             ) : null}
@@ -475,8 +543,12 @@ export function EditorCanvas({
 }
 
 type StringOverlayLayerProps = {
+  frame: {
+    x: number;
+    y: number;
+    ratio: number;
+  };
   overlay: StringOverlay;
-  ratio: number;
   onHandlePointerDown: (
     event: ReactPointerEvent<HTMLButtonElement>,
     handle: "start" | "end",
@@ -484,11 +556,12 @@ type StringOverlayLayerProps = {
 };
 
 function StringOverlayLayer({
+  frame,
   overlay,
-  ratio,
   onHandlePointerDown,
 }: StringOverlayLayerProps) {
   const lines = getStringLines(overlay);
+  const ratio = frame.ratio;
 
   return (
     <div className="string-overlay" aria-hidden>
@@ -499,10 +572,10 @@ function StringOverlayLayer({
               className="string-shadow"
               key={`shadow-${index}`}
               strokeWidth={(overlay.width + 1.2) * ratio}
-              x1={line.x1 * ratio}
-              x2={line.x2 * ratio}
-              y1={line.y1 * ratio}
-              y2={line.y2 * ratio}
+              x1={frame.x + line.x1 * ratio}
+              x2={frame.x + line.x2 * ratio}
+              y1={frame.y + line.y1 * ratio}
+              y2={frame.y + line.y2 * ratio}
             />
           ))}
           {lines.map((line, index) => (
@@ -510,10 +583,10 @@ function StringOverlayLayer({
               className="string-line"
               key={`line-${index}`}
               strokeWidth={overlay.width * ratio}
-              x1={line.x1 * ratio}
-              x2={line.x2 * ratio}
-              y1={line.y1 * ratio}
-              y2={line.y2 * ratio}
+              x1={frame.x + line.x1 * ratio}
+              x2={frame.x + line.x2 * ratio}
+              y1={frame.y + line.y1 * ratio}
+              y2={frame.y + line.y2 * ratio}
             />
           ))}
         </g>
@@ -522,8 +595,8 @@ function StringOverlayLayer({
         aria-label="Move top string guide"
         className="string-handle string-handle-start"
         style={{
-          left: overlay.start.x * ratio,
-          top: overlay.start.y * ratio,
+          left: frame.x + overlay.start.x * ratio,
+          top: frame.y + overlay.start.y * ratio,
         }}
         type="button"
         onPointerDown={(event) => onHandlePointerDown(event, "start")}
@@ -532,8 +605,8 @@ function StringOverlayLayer({
         aria-label="Move bottom string guide"
         className="string-handle string-handle-end"
         style={{
-          left: overlay.end.x * ratio,
-          top: overlay.end.y * ratio,
+          left: frame.x + overlay.end.x * ratio,
+          top: frame.y + overlay.end.y * ratio,
         }}
         type="button"
         onPointerDown={(event) => onHandlePointerDown(event, "end")}
@@ -559,10 +632,21 @@ function getStringLines(overlay: StringOverlay) {
     return {
       x1: overlay.start.x + normalX * offset - unitX * extension,
       y1: overlay.start.y + normalY * offset - unitY * extension,
-      x2: overlay.end.x + normalX * offset + unitX * extension,
-      y2: overlay.end.y + normalY * offset + unitY * extension,
+      x2: overlay.end.x + normalX * offset,
+      y2: overlay.end.y + normalY * offset,
     };
   });
+}
+
+function getCssPixel(
+  element: HTMLElement,
+  property: "left" | "top" | "width" | "height",
+) {
+  const inlineValue = element.style[property];
+  const computedValue = window.getComputedStyle(element)[property];
+  const value = Number.parseFloat(inlineValue || computedValue);
+
+  return Number.isFinite(value) ? value : null;
 }
 
 function clamp(value: number, min: number, max: number) {

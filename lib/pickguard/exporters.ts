@@ -1,9 +1,11 @@
 import type { GeneratedDesign } from "./patternGenerator";
 import { parseViewBox, type PickguardTemplate } from "./templates";
 import {
+  getContainedPhotoFrame,
   getPickguardBaseSize,
   getStickerBaseSize,
   type PickguardTransform,
+  type RenderedStickerTransform,
   type StickerTransform,
   type StringOverlay,
   type UploadedPhoto,
@@ -23,10 +25,18 @@ type MockupExportInput = SvgPackageInput & {
 type StickerMockupExportInput = {
   photo: UploadedPhoto;
   pickguardPhoto: UploadedPhoto;
-  stickerTransform: StickerTransform;
+  previewElement?: HTMLElement | null;
+  stickerTransform: StickerTransform | RenderedStickerTransform;
   overlayDesign?: GeneratedDesign;
   stringOverlay?: StringOverlay;
   template?: PickguardTemplate;
+};
+
+type PreviewExportInput = StickerMockupExportInput;
+
+type StickerExportInput = {
+  pickguardPhoto: UploadedPhoto;
+  overlayDesign?: GeneratedDesign;
 };
 
 export function buildSvgPackage({ template, design }: SvgPackageInput) {
@@ -51,99 +61,284 @@ export function buildSvgPackage({ template, design }: SvgPackageInput) {
 </svg>`;
 }
 
-export async function exportSvgPackage(input: SvgPackageInput) {
-  const svg = buildSvgPackage(input);
+export function buildStickerSvgPackage({
+  pickguardPhoto,
+  overlayDesign,
+}: StickerExportInput) {
+  const patternSvg = overlayDesign
+    ? `
+  <defs>
+    <mask id="uploaded-pickguard-alpha" mask-type="alpha" maskUnits="userSpaceOnUse" x="0" y="0" width="${pickguardPhoto.width}" height="${pickguardPhoto.height}">
+      <image href="${escapeXml(pickguardPhoto.dataUrl)}" x="0" y="0" width="${pickguardPhoto.width}" height="${pickguardPhoto.height}" preserveAspectRatio="xMidYMid meet"/>
+    </mask>
+  </defs>
+  <image href="${escapeXml(overlayDesign.imageDataUrl)}" x="0" y="0" width="${pickguardPhoto.width}" height="${pickguardPhoto.height}" preserveAspectRatio="xMidYMid slice" opacity="0.82" style="mix-blend-mode:multiply" mask="url(#uploaded-pickguard-alpha)"/>`
+    : "";
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${pickguardPhoto.width}" height="${pickguardPhoto.height}" viewBox="0 0 ${pickguardPhoto.width} ${pickguardPhoto.height}">
+  <title>${escapeXml(pickguardPhoto.name)} pickguard image</title>
+  <image href="${escapeXml(pickguardPhoto.dataUrl)}" x="0" y="0" width="${pickguardPhoto.width}" height="${pickguardPhoto.height}" preserveAspectRatio="xMidYMid meet"/>
+  ${patternSvg}
+</svg>`;
+}
+
+export async function exportSvgPackage(input: PreviewExportInput) {
+  const svg = input.previewElement
+    ? await buildPreviewElementSvg(input)
+    : buildPreviewSvg(input);
   downloadBlob(
     new Blob([svg], { type: "image/svg+xml;charset=utf-8" }),
-    "pickguard-design.svg",
+    "guitar-pickguard-preview.svg",
   );
 }
 
-export async function exportTransparentPng(input: SvgPackageInput) {
-  const viewBox = parseViewBox(input.template.viewBox);
-  const svg = buildSvgPackage(input);
-  const canvas = await renderSvgToCanvas(svg, viewBox.width, viewBox.height);
+export async function exportTransparentPng(input: PreviewExportInput) {
+  const canvas = input.previewElement
+    ? await renderPreviewElementToCanvas(input)
+    : await renderPreviewToCanvas(input);
   downloadDataUrl(
     canvas.toDataURL("image/png"),
-    "pickguard-design-transparent.png",
+    "guitar-pickguard-preview.png",
   );
 }
 
 export async function exportMockupJpg(
   input: MockupExportInput | StickerMockupExportInput,
 ) {
-  const svg =
+  const canvas =
     "pickguardPhoto" in input
-      ? buildStickerMockupSvg(input)
-      : buildMockupSvg(input);
-  const canvas = await renderSvgToCanvas(
-    svg,
-    input.photo.width,
-    input.photo.height,
-    "#111318",
-  );
+      ? input.previewElement
+        ? await renderPreviewElementToCanvas(input)
+        : await renderStickerMockupToCanvas(input)
+      : await renderSvgToCanvas(
+          buildMockupSvg(input),
+          input.photo.width,
+          input.photo.height,
+          "#111318",
+        );
   downloadDataUrl(
     canvas.toDataURL("image/jpeg", 0.92),
     "guitar-pickguard-mockup.jpg",
   );
 }
 
-function buildStickerMockupSvg({
+async function renderStickerMockupToCanvas(input: PreviewExportInput) {
+  return renderPreviewToCanvas(input);
+}
+
+async function renderPreviewToCanvas({
   photo,
   pickguardPhoto,
   overlayDesign,
   stickerTransform,
   stringOverlay,
-}: StickerMockupExportInput) {
-  const base = getStickerBaseSize(pickguardPhoto, photo);
-  const stringsSvg = stringOverlay ? buildStringOverlaySvg(stringOverlay) : "";
-  const patternSvg = overlayDesign
-    ? `<image href="${escapeXml(overlayDesign.imageDataUrl)}" x="0" y="0" width="${base.width}" height="${base.height}" preserveAspectRatio="xMidYMid slice" opacity="0.82" style="mix-blend-mode:multiply"/>`
+}: PreviewExportInput) {
+  const base = getPreviewStickerSize({ photo, pickguardPhoto, stickerTransform });
+  const canvas = document.createElement("canvas");
+  canvas.width = photo.width;
+  canvas.height = photo.height;
+  const context = canvas.getContext("2d");
+
+  if (!context) {
+    throw new Error("Canvas export is not available in this browser.");
+  }
+
+  const guitarImage = await loadImage(photo.dataUrl);
+  context.fillStyle = "#111318";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(guitarImage, 0, 0, canvas.width, canvas.height);
+
+  const stickerCanvas = await renderStickerToSizedCanvas({
+    pickguardPhoto,
+    overlayDesign,
+    width: base.width,
+    height: base.height,
+  });
+
+  context.save();
+  context.translate(stickerTransform.x, stickerTransform.y);
+  context.rotate(toRadians(stickerTransform.rotation));
+  context.scale(stickerTransform.scale, stickerTransform.scale);
+  context.drawImage(stickerCanvas, -base.width / 2, -base.height / 2);
+  context.restore();
+
+  if (stringOverlay) {
+    drawStringOverlay(context, stringOverlay);
+  }
+
+  return canvas;
+}
+
+export async function exportPrintablePdf(input: PreviewExportInput) {
+  const { jsPDF } = await import("jspdf");
+  const canvas = input.previewElement
+    ? await renderPreviewElementToCanvas(input)
+    : await renderPreviewToCanvas(input);
+  const orientation = canvas.width >= canvas.height ? "landscape" : "portrait";
+  const pdf = new jsPDF({
+    orientation,
+    unit: "mm",
+    format: "a4",
+  });
+  const png = canvas.toDataURL("image/png");
+  const pageWidth = pdf.internal.pageSize.getWidth();
+  const pageHeight = pdf.internal.pageSize.getHeight();
+  const maxWidth = pageWidth - 20;
+  const maxHeight = pageHeight - 30;
+  const scale = Math.min(maxWidth / canvas.width, maxHeight / canvas.height);
+  const imageWidth = canvas.width * scale;
+  const imageHeight = canvas.height * scale;
+
+  pdf.addImage(
+    png,
+    "PNG",
+    (pageWidth - imageWidth) / 2,
+    8,
+    imageWidth,
+    imageHeight,
+  );
+  pdf.setFontSize(8);
+  pdf.text(
+    "Current version: visual print reference only. Not a CNC-ready manufacturing template.",
+    10,
+    pageHeight - 10,
+    { maxWidth: pageWidth - 20 },
+  );
+  pdf.save("guitar-pickguard-print-reference.pdf");
+}
+
+export function buildPreviewSvg(input: PreviewExportInput) {
+  const {
+    photo,
+    pickguardPhoto,
+    overlayDesign,
+    stickerTransform,
+    stringOverlay,
+  } = input;
+  const base = getPreviewStickerSize(input);
+  const overlaySvg = overlayDesign
+    ? `
+      <defs>
+        <mask id="preview-pickguard-alpha" mask-type="alpha" maskUnits="userSpaceOnUse" x="0" y="0" width="${base.width}" height="${base.height}">
+          <image href="${escapeXml(pickguardPhoto.dataUrl)}" x="0" y="0" width="${base.width}" height="${base.height}" preserveAspectRatio="xMidYMid meet"/>
+        </mask>
+      </defs>
+      <image href="${escapeXml(overlayDesign.imageDataUrl)}" x="0" y="0" width="${base.width}" height="${base.height}" preserveAspectRatio="xMidYMid slice" opacity="0.82" style="mix-blend-mode:multiply" mask="url(#preview-pickguard-alpha)"/>`
     : "";
+  const stringsSvg = stringOverlay ? buildStringOverlaySvg(stringOverlay) : "";
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${photo.width}" height="${photo.height}" viewBox="0 0 ${photo.width} ${photo.height}">
+  <title>Guitar pickguard visual preview</title>
   <rect width="100%" height="100%" fill="#111318"/>
   <image href="${escapeXml(photo.dataUrl)}" x="0" y="0" width="${photo.width}" height="${photo.height}" preserveAspectRatio="xMidYMid meet"/>
   <g transform="translate(${stickerTransform.x} ${stickerTransform.y}) rotate(${stickerTransform.rotation}) scale(${stickerTransform.scale}) translate(${-base.width / 2} ${-base.height / 2})">
-    <image href="${escapeXml(pickguardPhoto.dataUrl)}" x="0" y="0" width="${base.width}" height="${base.height}" preserveAspectRatio="xMidYMid meet"/>
-    ${patternSvg}
+    <svg width="${base.width}" height="${base.height}" viewBox="0 0 ${base.width} ${base.height}">
+      <image href="${escapeXml(pickguardPhoto.dataUrl)}" x="0" y="0" width="${base.width}" height="${base.height}" preserveAspectRatio="xMidYMid meet"/>
+      ${overlaySvg}
+    </svg>
   </g>
   ${stringsSvg}
 </svg>`;
 }
 
-export async function exportPrintablePdf(input: SvgPackageInput) {
-  const { jsPDF } = await import("jspdf");
-  const pageHeight = input.template.heightMm + 24;
-  const orientation =
-    input.template.widthMm >= pageHeight ? "landscape" : "portrait";
-  const pdf = new jsPDF({
-    orientation,
-    unit: "mm",
-    format: [input.template.widthMm, pageHeight],
-  });
-  const viewBox = parseViewBox(input.template.viewBox);
-  const svg = buildSvgPackage(input);
-  const canvas = await renderSvgToCanvas(svg, viewBox.width * 2, viewBox.height * 2);
+function getPreviewStickerSize({
+  photo,
+  pickguardPhoto,
+  stickerTransform,
+}: PreviewExportInput) {
+  if (
+    "width" in stickerTransform &&
+    "height" in stickerTransform &&
+    Number.isFinite(stickerTransform.width) &&
+    Number.isFinite(stickerTransform.height)
+  ) {
+    return {
+      width: stickerTransform.width,
+      height: stickerTransform.height,
+    };
+  }
+
+  return getStickerBaseSize(pickguardPhoto, photo);
+}
+
+async function buildPreviewElementSvg(input: PreviewExportInput) {
+  const canvas = await renderPreviewElementToCanvas(input);
   const png = canvas.toDataURL("image/png");
 
-  pdf.addImage(
-    png,
-    "PNG",
-    0,
-    0,
-    input.template.widthMm,
-    input.template.heightMm,
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${input.photo.width}" height="${input.photo.height}" viewBox="0 0 ${input.photo.width} ${input.photo.height}">
+  <title>Guitar pickguard visual preview</title>
+  <image href="${escapeXml(png)}" x="0" y="0" width="${input.photo.width}" height="${input.photo.height}" preserveAspectRatio="xMidYMid meet"/>
+</svg>`;
+}
+
+async function renderPreviewElementToCanvas(input: PreviewExportInput) {
+  const renderedStickerTransform =
+    readRenderedStickerTransformFromPreview(input);
+
+  return renderPreviewToCanvas({
+    ...input,
+    stickerTransform: renderedStickerTransform,
+  });
+}
+
+function readRenderedStickerTransformFromPreview(
+  input: PreviewExportInput,
+): StickerTransform | RenderedStickerTransform {
+  const { photo, previewElement, stickerTransform } = input;
+  const stickerElement = previewElement?.querySelector<HTMLElement>(
+    ".pickguard-photo-overlay",
   );
-  pdf.setFontSize(8);
-  pdf.text(
-    "Print reference only. Not a CNC-ready replacement template.",
-    8,
-    input.template.heightMm + 12,
-    { maxWidth: input.template.widthMm - 16 },
+
+  if (!previewElement || !stickerElement) {
+    return stickerTransform;
+  }
+
+  const stageRect = previewElement.getBoundingClientRect();
+
+  if (!stageRect.width || !stageRect.height) {
+    return stickerTransform;
+  }
+
+  const photoFrame = getContainedPhotoFrame(
+    { width: stageRect.width, height: stageRect.height },
+    photo,
   );
-  pdf.save("pickguard-print-reference.pdf");
+  const leftPx = getCssPixel(stickerElement, "left");
+  const topPx = getCssPixel(stickerElement, "top");
+  const widthPx = getCssPixel(stickerElement, "width");
+  const heightPx = getCssPixel(stickerElement, "height");
+
+  if (
+    leftPx === null ||
+    topPx === null ||
+    widthPx === null ||
+    heightPx === null ||
+    !photoFrame.ratio
+  ) {
+    return stickerTransform;
+  }
+
+  return {
+    ...stickerTransform,
+    x: (leftPx - photoFrame.x) / photoFrame.ratio,
+    y: (topPx - photoFrame.y) / photoFrame.ratio,
+    width: widthPx / photoFrame.ratio,
+    height: heightPx / photoFrame.ratio,
+  };
+}
+
+function getCssPixel(
+  element: HTMLElement,
+  property: "left" | "top" | "width" | "height",
+) {
+  const inlineValue = element.style[property];
+  const computedValue = window.getComputedStyle(element)[property];
+  const value = Number.parseFloat(inlineValue || computedValue);
+
+  return Number.isFinite(value) ? value : null;
 }
 
 function buildMockupSvg({
@@ -229,8 +424,8 @@ function getStringLines(overlay: StringOverlay) {
     return {
       x1: round(overlay.start.x + normalX * offset - unitX * extension),
       y1: round(overlay.start.y + normalY * offset - unitY * extension),
-      x2: round(overlay.end.x + normalX * offset + unitX * extension),
-      y2: round(overlay.end.y + normalY * offset + unitY * extension),
+      x2: round(overlay.end.x + normalX * offset),
+      y2: round(overlay.end.y + normalY * offset),
     };
   });
 }
@@ -258,6 +453,89 @@ async function renderSvgToCanvas(
 
   context.drawImage(image, 0, 0, canvas.width, canvas.height);
   return canvas;
+}
+
+async function renderStickerToSizedCanvas({
+  pickguardPhoto,
+  overlayDesign,
+  width,
+  height,
+}: StickerExportInput & { width: number; height: number }) {
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(width);
+  canvas.height = Math.round(height);
+  const context = canvas.getContext("2d");
+
+  if (!context) {
+    throw new Error("Canvas export is not available in this browser.");
+  }
+
+  const pickguardImage = await loadImage(pickguardPhoto.dataUrl);
+  context.drawImage(pickguardImage, 0, 0, canvas.width, canvas.height);
+
+  if (overlayDesign) {
+    const designImage = await loadImage(overlayDesign.imageDataUrl);
+    context.save();
+    context.globalAlpha = 0.82;
+    context.globalCompositeOperation = "source-atop";
+    drawImageCover(context, designImage, canvas.width, canvas.height);
+    context.restore();
+  }
+
+  return canvas;
+}
+
+function drawStringOverlay(
+  context: CanvasRenderingContext2D,
+  overlay: StringOverlay,
+) {
+  if (!overlay.enabled || overlay.count < 1) return;
+
+  const lines = getStringLines(overlay);
+
+  context.save();
+  context.globalAlpha = overlay.opacity;
+  context.lineCap = "round";
+
+  for (const line of lines) {
+    context.strokeStyle = "#14110d";
+    context.lineWidth = overlay.width + 1.2;
+    context.globalAlpha = overlay.opacity * 0.54;
+    context.beginPath();
+    context.moveTo(line.x1, line.y1);
+    context.lineTo(line.x2, line.y2);
+    context.stroke();
+  }
+
+  context.globalAlpha = overlay.opacity;
+  context.strokeStyle = "#f3ead8";
+  context.lineWidth = overlay.width;
+
+  for (const line of lines) {
+    context.beginPath();
+    context.moveTo(line.x1, line.y1);
+    context.lineTo(line.x2, line.y2);
+    context.stroke();
+  }
+
+  context.restore();
+}
+
+function drawImageCover(
+  context: CanvasRenderingContext2D,
+  image: HTMLImageElement,
+  width: number,
+  height: number,
+) {
+  const sourceWidth = image.naturalWidth || image.width;
+  const sourceHeight = image.naturalHeight || image.height;
+  const scale = Math.max(width / sourceWidth, height / sourceHeight);
+  const scaledWidth = sourceWidth * scale;
+  const scaledHeight = sourceHeight * scale;
+  const x = (width - scaledWidth) / 2;
+  const y = (height - scaledHeight) / 2;
+
+  context.drawImage(image, x, y, scaledWidth, scaledHeight);
 }
 
 function loadImage(src: string) {
@@ -303,4 +581,8 @@ function escapeXml(value: string) {
 
 function round(value: number) {
   return Math.round(value * 100) / 100;
+}
+
+function toRadians(degrees: number) {
+  return (degrees * Math.PI) / 180;
 }
