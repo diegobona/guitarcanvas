@@ -1281,6 +1281,7 @@ describe("visualizer copy", () => {
 
   it("ships launch SEO basics for the pickguard visualizer", () => {
     const layout = readFileSync("app/layout.tsx", "utf8");
+    const homePage = readFileSync("app/page.tsx", "utf8");
     const page = readFileSync("app/pickguard-visualizer/page.tsx", "utf8");
     const visualizer = readFileSync(
       "components/pickguard/PickguardVisualizer.tsx",
@@ -1293,6 +1294,10 @@ describe("visualizer copy", () => {
     assert.match(page, /application\/ld\+json/);
     assert.match(page, /WebApplication/);
     assert.match(page, /FAQPage/);
+    assert.match(homePage, /PickguardVisualizer/);
+    assert.match(homePage, /canonical:\s*"\/pickguard-visualizer"/);
+    assert.doesNotMatch(homePage, /Open visualizer/);
+    assert.doesNotMatch(homePage, /home-shell/);
     assert.match(visualizer, /custom guitar pickguard designer/);
     assert.match(visualizer, /strat pickguard designer/);
     assert.match(visualizer, /telecaster pickguard designer/);
