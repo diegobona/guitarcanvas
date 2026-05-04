@@ -1250,6 +1250,34 @@ describe("visualizer copy", () => {
       /stickerTransform: renderedStickerTransform/,
     );
   });
+
+  it("exports virtual strings from the rendered editor handles", () => {
+    const exporters = readFileSync(
+      "lib/pickguard/exporters.ts",
+      "utf8",
+    );
+
+    assert.match(exporters, /readRenderedStringOverlayFromPreview/);
+    assert.match(exporters, /\.string-handle-start/);
+    assert.match(exporters, /\.string-handle-end/);
+    assert.match(exporters, /getElementCenterInPhoto/);
+    assert.match(
+      exporters,
+      /stringOverlay: renderedStringOverlay/,
+    );
+  });
+
+  it("exports virtual strings from the exact rendered preview line segments", () => {
+    const exporters = readFileSync(
+      "lib/pickguard/exporters.ts",
+      "utf8",
+    );
+
+    assert.match(exporters, /readRenderedStringLinesFromPreview/);
+    assert.match(exporters, /\.string-overlay \.string-line/);
+    assert.match(exporters, /renderedLines/);
+    assert.match(exporters, /getStagePointInPhoto/);
+  });
 });
 
 type TestPixel = {

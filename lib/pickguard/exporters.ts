@@ -11,6 +11,17 @@ import {
   type UploadedPhoto,
 } from "./geometry";
 
+type StringLine = {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+};
+
+type ExportStringOverlay = StringOverlay & {
+  renderedLines?: StringLine[];
+};
+
 type SvgPackageInput = {
   template: PickguardTemplate;
   design: GeneratedDesign;
@@ -19,7 +30,7 @@ type SvgPackageInput = {
 type MockupExportInput = SvgPackageInput & {
   photo: UploadedPhoto;
   transform: PickguardTransform;
-  stringOverlay?: StringOverlay;
+  stringOverlay?: ExportStringOverlay;
 };
 
 type StickerMockupExportInput = {
@@ -28,7 +39,7 @@ type StickerMockupExportInput = {
   previewElement?: HTMLElement | null;
   stickerTransform: StickerTransform | RenderedStickerTransform;
   overlayDesign?: GeneratedDesign;
-  stringOverlay?: StringOverlay;
+  stringOverlay?: ExportStringOverlay;
   template?: PickguardTemplate;
 };
 
@@ -277,10 +288,12 @@ async function buildPreviewElementSvg(input: PreviewExportInput) {
 async function renderPreviewElementToCanvas(input: PreviewExportInput) {
   const renderedStickerTransform =
     readRenderedStickerTransformFromPreview(input);
+  const renderedStringOverlay = readRenderedStringOverlayFromPreview(input);
 
   return renderPreviewToCanvas({
     ...input,
     stickerTransform: renderedStickerTransform,
+    stringOverlay: renderedStringOverlay,
   });
 }
 
@@ -330,6 +343,143 @@ function readRenderedStickerTransformFromPreview(
   };
 }
 
+function readRenderedStringOverlayFromPreview(
+  input: PreviewExportInput,
+): ExportStringOverlay | undefined {
+  const { photo, previewElement, stringOverlay } = input;
+
+  if (!previewElement || !stringOverlay?.enabled) {
+    return stringOverlay;
+  }
+
+  const stageRect = previewElement.getBoundingClientRect();
+
+  if (!stageRect.width || !stageRect.height) {
+    return stringOverlay;
+  }
+
+  const photoFrame = getContainedPhotoFrame(
+    {
+      width: previewElement.clientWidth || stageRect.width,
+      height: previewElement.clientHeight || stageRect.height,
+    },
+    photo,
+  );
+  const renderedLines = readRenderedStringLinesFromPreview(
+    previewElement,
+    photoFrame,
+  );
+
+  if (renderedLines.length > 0) {
+    return {
+      ...stringOverlay,
+      renderedLines,
+    };
+  }
+
+  const startElement = previewElement.querySelector<HTMLElement>(
+    ".string-handle-start",
+  );
+  const endElement = previewElement.querySelector<HTMLElement>(
+    ".string-handle-end",
+  );
+
+  if (!startElement || !endElement) {
+    return stringOverlay;
+  }
+
+  const start = getElementCenterInPhoto(
+    startElement,
+    stageRect,
+    photoFrame,
+    photo,
+  );
+  const end = getElementCenterInPhoto(
+    endElement,
+    stageRect,
+    photoFrame,
+    photo,
+  );
+
+  if (!start || !end) {
+    return stringOverlay;
+  }
+
+  return {
+    ...stringOverlay,
+    start,
+    end,
+  };
+}
+
+function readRenderedStringLinesFromPreview(
+  previewElement: HTMLElement,
+  photoFrame: ReturnType<typeof getContainedPhotoFrame>,
+): StringLine[] {
+  if (!photoFrame.ratio) return [];
+
+  const lineElements = Array.from(
+    previewElement.querySelectorAll<SVGLineElement>(
+      ".string-overlay .string-line",
+    ),
+  );
+
+  return lineElements
+    .map((lineElement) => {
+      const x1 = readNumberAttribute(lineElement, "x1");
+      const y1 = readNumberAttribute(lineElement, "y1");
+      const x2 = readNumberAttribute(lineElement, "x2");
+      const y2 = readNumberAttribute(lineElement, "y2");
+
+      if (x1 === null || y1 === null || x2 === null || y2 === null) {
+        return null;
+      }
+
+      const start = getStagePointInPhoto({ x: x1, y: y1 }, photoFrame);
+      const end = getStagePointInPhoto({ x: x2, y: y2 }, photoFrame);
+
+      return {
+        x1: start.x,
+        y1: start.y,
+        x2: end.x,
+        y2: end.y,
+      };
+    })
+    .filter((line): line is StringLine => Boolean(line));
+}
+
+function getStagePointInPhoto(
+  point: { x: number; y: number },
+  photoFrame: ReturnType<typeof getContainedPhotoFrame>,
+) {
+  return {
+    x: (point.x - photoFrame.x) / photoFrame.ratio,
+    y: (point.y - photoFrame.y) / photoFrame.ratio,
+  };
+}
+
+function getElementCenterInPhoto(
+  element: HTMLElement,
+  stageRect: DOMRect,
+  photoFrame: ReturnType<typeof getContainedPhotoFrame>,
+  photo: UploadedPhoto,
+) {
+  if (!photoFrame.ratio) return null;
+
+  const elementRect = element.getBoundingClientRect();
+  const centerX = elementRect.left + elementRect.width / 2 - stageRect.left;
+  const centerY = elementRect.top + elementRect.height / 2 - stageRect.top;
+
+  if (!Number.isFinite(centerX) || !Number.isFinite(centerY)) {
+    return null;
+  }
+
+  return {
+    x: clamp((centerX - photoFrame.x) / photoFrame.ratio, 0, photo.width),
+    y: clamp((centerY - photoFrame.y) / photoFrame.ratio, 0, photo.height),
+  };
+}
+
 function getCssPixel(
   element: HTMLElement,
   property: "left" | "top" | "width" | "height",
@@ -337,6 +487,12 @@ function getCssPixel(
   const inlineValue = element.style[property];
   const computedValue = window.getComputedStyle(element)[property];
   const value = Number.parseFloat(inlineValue || computedValue);
+
+  return Number.isFinite(value) ? value : null;
+}
+
+function readNumberAttribute(element: SVGElement, attribute: string) {
+  const value = Number.parseFloat(element.getAttribute(attribute) ?? "");
 
   return Number.isFinite(value) ? value : null;
 }
@@ -385,7 +541,7 @@ export function buildEmbeddedPickguardSvg({ template, design }: SvgPackageInput)
   `;
 }
 
-export function buildStringOverlaySvg(overlay: StringOverlay) {
+export function buildStringOverlaySvg(overlay: ExportStringOverlay) {
   if (!overlay.enabled || overlay.count < 1) return "";
 
   const lines = getStringLines(overlay);
@@ -407,7 +563,11 @@ export function buildStringOverlaySvg(overlay: StringOverlay) {
   </g>`;
 }
 
-function getStringLines(overlay: StringOverlay) {
+function getStringLines(overlay: ExportStringOverlay) {
+  if (overlay.renderedLines?.length) {
+    return overlay.renderedLines;
+  }
+
   const dx = overlay.end.x - overlay.start.x;
   const dy = overlay.end.y - overlay.start.y;
   const length = Math.hypot(dx, dy) || 1;
@@ -487,7 +647,7 @@ async function renderStickerToSizedCanvas({
 
 function drawStringOverlay(
   context: CanvasRenderingContext2D,
-  overlay: StringOverlay,
+  overlay: ExportStringOverlay,
 ) {
   if (!overlay.enabled || overlay.count < 1) return;
 
@@ -581,6 +741,10 @@ function escapeXml(value: string) {
 
 function round(value: number) {
   return Math.round(value * 100) / 100;
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value));
 }
 
 function toRadians(degrees: number) {
