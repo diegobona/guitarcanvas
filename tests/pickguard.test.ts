@@ -835,6 +835,9 @@ describe("upload panel hydration guard", () => {
     assert.match(sourceModeMarkup, /source-mode-example/);
     assert.match(sourceModeMarkup, /source-mode-pickguard-example/);
     assert.match(sourceModeMarkup, /source-mode-guitar-example/);
+    assert.match(sourceModeMarkup, /single-pickguard-example\.png/);
+    assert.match(sourceModeMarkup, /guitar-with-pickguard-example\.jpg/);
+    assert.match(sourceModeMarkup, /<img/);
     assert.doesNotMatch(sourceModeMarkup, /Only the pickguard/);
     assert.doesNotMatch(sourceModeMarkup, /Full guitar photo/);
     assert.doesNotMatch(sourceModeMarkup, /source-mode-hint/);
@@ -843,6 +846,8 @@ describe("upload panel hydration guard", () => {
     assert.match(css, /\.source-mode-option:hover \.source-mode-preview/);
     assert.match(css, /\.source-mode-option:focus-visible \.source-mode-preview/);
     assert.match(css, /\.source-mode-recommendation/);
+    assert.doesNotMatch(css, /\.source-mode-pickguard-example::before/);
+    assert.doesNotMatch(css, /\.source-mode-guitar-example::before/);
     assert.doesNotMatch(css, /\.source-mode-hint/);
   });
 
@@ -904,6 +909,9 @@ describe("upload panel hydration guard", () => {
 
     assert.match(source, /manual-outline-help/);
     assert.match(source, /manual-outline-example/);
+    assert.match(source, /\/images\/outline\.png/);
+    assert.match(source, /<img/);
+    assert.doesNotMatch(source, /<svg[\s\S]*manual-outline-example-art/);
     assert.match(source, /Click the first point to close/);
     assert.match(stylesheet, /\.manual-outline-help:hover \.manual-outline-example/);
     assert.match(stylesheet, /\.manual-outline-help:focus-within \.manual-outline-example/);
