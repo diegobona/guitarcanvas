@@ -4,6 +4,7 @@ import {
   Eraser,
   ImageUp,
   LoaderCircle,
+  RotateCw,
   Scissors,
   Trash2,
   Undo2,
@@ -72,6 +73,7 @@ export function UploadPanel({
   );
   const [resultEraseRadius, setResultEraseRadius] = useState(24);
   const [resultEraseApplying, setResultEraseApplying] = useState(false);
+  const [photoRotating, setPhotoRotating] = useState(false);
   const [pickguardSourceMode, setPickguardSourceMode] =
     useState<PickguardSourceMode>("single");
   const displayPhoto = manualResultPhoto ?? sourcePhoto ?? photo;
@@ -105,10 +107,16 @@ export function UploadPanel({
       width: dimensions.width,
       height: dimensions.height,
     };
-    setSourcePhoto(nextPhoto);
+    const shouldTreatUploadAsGuitarPhoto =
+      !removeBackground || pickguardSourceMode === "guitar";
+    const preparedPhoto = shouldTreatUploadAsGuitarPhoto
+      ? await normalizeGuitarPhotoOrientation(nextPhoto)
+      : nextPhoto;
+
+    setSourcePhoto(preparedPhoto);
 
     if (!removeBackground) {
-      onPhotoLoaded(nextPhoto);
+      onPhotoLoaded(preparedPhoto);
       return;
     }
 
@@ -234,6 +242,22 @@ export function UploadPanel({
     });
   }
 
+  async function handleRotateGuitarPhoto() {
+    if (!displayPhoto || removeBackground) return;
+
+    setPhotoRotating(true);
+    setError(null);
+    try {
+      const rotatedPhoto = await rotateUploadedPhotoClockwise(displayPhoto);
+      setSourcePhoto(rotatedPhoto);
+      onPhotoLoaded(rotatedPhoto);
+    } catch {
+      setError("Could not rotate this photo. Please try re-uploading it.");
+    } finally {
+      setPhotoRotating(false);
+    }
+  }
+
   return (
     <section className="panel">
       <h2>{title}</h2>
@@ -306,6 +330,35 @@ export function UploadPanel({
       </label>
       {removeBackground ? (
         <CutoutStatus state={cutout} />
+      ) : null}
+      {!removeBackground && displayPhoto ? (
+        <div className="rotate-photo-help">
+          <button
+            aria-describedby="rotate-photo-helper-text"
+            className="secondary-button photo-rotate-button"
+            disabled={photoRotating}
+            type="button"
+            onClick={() => void handleRotateGuitarPhoto()}
+          >
+            {photoRotating ? (
+              <LoaderCircle aria-hidden className="spin-icon" size={17} />
+            ) : (
+              <RotateCw aria-hidden size={17} />
+            )}
+            Rotate guitar photo
+          </button>
+          <p className="helper-text rotate-photo-hint" id="rotate-photo-helper-text">
+            Use only if the guitar is not upright.
+          </p>
+          <div className="rotate-photo-example" role="tooltip">
+            <img
+              alt=""
+              aria-hidden
+              src="/images/upload-modes/guitar-with-pickguard-example.jpg"
+            />
+            <p>Guitar should be upright.</p>
+          </div>
+        </div>
       ) : null}
       {removeBackground && sourcePhoto && pickguardSourceMode === "guitar" ? (
         <div className="manual-cutout-actions">
@@ -629,6 +682,52 @@ function readImageDimensions(src: string) {
     image.onerror = () => reject(new Error("Could not decode this image."));
     image.src = src;
   });
+}
+
+function rotateUploadedPhotoClockwise(photo: UploadedPhoto) {
+  return new Promise<UploadedPhoto>((resolve, reject) => {
+    const image = new window.Image();
+    image.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = photo.height;
+      canvas.height = photo.width;
+      const context = canvas.getContext("2d");
+
+      if (!context) {
+        reject(new Error("Canvas rotation is not available in this browser."));
+        return;
+      }
+
+      context.translate(canvas.width / 2, canvas.height / 2);
+      context.rotate(Math.PI / 2);
+      context.drawImage(image, -photo.width / 2, -photo.height / 2);
+
+      const mimeType = getImageMimeType(photo.dataUrl);
+      resolve({
+        ...photo,
+        dataUrl:
+          mimeType === "image/jpeg"
+            ? canvas.toDataURL("image/jpeg", 0.94)
+            : canvas.toDataURL("image/png"),
+        width: photo.height,
+        height: photo.width,
+      });
+    };
+    image.onerror = () => reject(new Error("Could not decode this image."));
+    image.src = photo.dataUrl;
+  });
+}
+
+function normalizeGuitarPhotoOrientation(nextPhoto: UploadedPhoto) {
+  if (nextPhoto.width > nextPhoto.height) {
+    return rotateUploadedPhotoClockwise(nextPhoto);
+  }
+
+  return Promise.resolve(nextPhoto);
+}
+
+function getImageMimeType(dataUrl: string) {
+  return dataUrl.match(/^data:([^;]+)/)?.[1] ?? "image/png";
 }
 
 type ResultCleanupEditorProps = {

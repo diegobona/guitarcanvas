@@ -191,6 +191,64 @@ a {
   margin: 8px 0 0;
 }
 
+.rotate-photo-help {
+  display: inline-grid;
+  gap: 4px;
+  margin-top: 10px;
+  position: relative;
+}
+
+.photo-rotate-button {
+  margin-top: 0;
+}
+
+.rotate-photo-hint {
+  margin-top: 0;
+}
+
+.rotate-photo-example {
+  background: #151820;
+  border: 1px solid #343b48;
+  border-radius: 8px;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.34);
+  display: grid;
+  gap: 8px;
+  left: 0;
+  opacity: 0;
+  padding: 10px;
+  pointer-events: none;
+  position: absolute;
+  top: calc(100% + 8px);
+  transform: translateY(-4px);
+  transition:
+    opacity 140ms ease,
+    transform 140ms ease;
+  width: min(260px, 72vw);
+  z-index: 20;
+}
+
+.rotate-photo-help:hover .rotate-photo-example,
+.rotate-photo-help:focus-within .rotate-photo-example {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.rotate-photo-example img {
+  border: 1px solid #343b48;
+  border-radius: 6px;
+  display: block;
+  height: auto;
+  object-fit: contain;
+  width: 100%;
+}
+
+.rotate-photo-example p {
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.35;
+  margin: 0;
+}
+
 .upload-drop {
   align-items: center;
   background: var(--panel-soft);

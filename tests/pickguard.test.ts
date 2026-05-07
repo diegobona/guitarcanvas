@@ -885,6 +885,57 @@ describe("upload panel hydration guard", () => {
     assert.doesNotMatch(source, /RefreshCw/);
   });
 
+  it("lets uploaded guitar photos be rotated before alignment", () => {
+    const source = readFileSync(
+      "components/pickguard/UploadPanel.tsx",
+      "utf8",
+    );
+
+    assert.match(source, /Rotate guitar photo/);
+    assert.match(source, /rotateUploadedPhotoClockwise/);
+    assert.match(source, /onPhotoLoaded\(rotatedPhoto\)/);
+    assert.match(source, /!removeBackground && displayPhoto/);
+  });
+
+  it("auto-rotates landscape guitar photos to portrait on upload", () => {
+    const source = readFileSync(
+      "components/pickguard/UploadPanel.tsx",
+      "utf8",
+    );
+
+    assert.match(source, /normalizeGuitarPhotoOrientation/);
+    assert.match(source, /shouldTreatUploadAsGuitarPhoto/);
+    assert.match(source, /nextPhoto\.width > nextPhoto\.height/);
+    assert.match(
+      source,
+      /const preparedPhoto = shouldTreatUploadAsGuitarPhoto[\s\S]*normalizeGuitarPhotoOrientation\(nextPhoto\)[\s\S]*: nextPhoto/,
+    );
+    assert.match(source, /onPhotoLoaded\(preparedPhoto\)/);
+    assert.match(source, /setSourcePhoto\(preparedPhoto\)/);
+  });
+
+  it("explains the guitar photo rotation fallback with an upright example", () => {
+    const source = readFileSync(
+      "components/pickguard/UploadPanel.tsx",
+      "utf8",
+    );
+    const stylesheet = readFileSync("app/globals.css", "utf8");
+
+    assert.match(source, /Use only if the guitar is not upright\./);
+    assert.match(source, /Guitar should be upright\./);
+    assert.match(
+      source,
+      /\/images\/upload-modes\/guitar-with-pickguard-example\.jpg/,
+    );
+    assert.match(source, /rotate-photo-help/);
+    assert.match(source, /rotate-photo-example/);
+    assert.match(stylesheet, /\.rotate-photo-help:hover \.rotate-photo-example/);
+    assert.match(
+      stylesheet,
+      /\.rotate-photo-help:focus-within \.rotate-photo-example/,
+    );
+  });
+
   it("styles the manual outline entry separately from action buttons", () => {
     const source = readFileSync(
       "components/pickguard/UploadPanel.tsx",
