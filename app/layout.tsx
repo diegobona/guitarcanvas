@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 const siteUrl = new URL(
-  process.env.NEXT_PUBLIC_SITE_URL ?? "https://guitarcanvas.com",
+  process.env.NEXT_PUBLIC_SITE_URL ?? "https://guitarcanvas.net",
 );
 
 export const metadata: Metadata = {

@@ -62,7 +62,7 @@ const webApplicationJsonLd = {
   name: "GuitarCanvas AI Guitar Pickguard Visualizer",
   applicationCategory: "DesignApplication",
   operatingSystem: "Web",
-  url: "https://guitarcanvas.com/pickguard-visualizer",
+  url: "https://guitarcanvas.net/pickguard-visualizer",
   description:
     "A browser-based guitar pickguard visualizer for custom pickguard mockups and print-reference exports.",
   offers: {
