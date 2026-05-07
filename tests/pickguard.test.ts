@@ -1103,6 +1103,27 @@ describe("upload panel hydration guard", () => {
 });
 
 describe("visualizer copy", () => {
+  it("uses a lighter guitar-themed visual palette instead of a black workspace", () => {
+    const stylesheet = readFileSync("app/globals.css", "utf8");
+
+    assert.match(stylesheet, /--bg:\s*#f8f1f4/);
+    assert.match(stylesheet, /--panel:\s*#fffaf6/);
+    assert.match(stylesheet, /--accent:\s*#9f2f46/);
+    assert.match(stylesheet, /--accent-strong:\s*#d1913c/);
+    assert.match(stylesheet, /--teal:\s*#2f7f83/);
+    assert.doesNotMatch(stylesheet, /--bg:\s*#101114/);
+    assert.match(stylesheet, /body\s*\{[\s\S]*linear-gradient\(180deg/);
+  });
+
+  it("keeps select controls readable on the light theme", () => {
+    const stylesheet = readFileSync("app/globals.css", "utf8");
+
+    assert.match(stylesheet, /select\s*\{[\s\S]*background:\s*#fffaf6/);
+    assert.match(stylesheet, /select\s*\{[\s\S]*color:\s*var\(--ink\)/);
+    assert.match(stylesheet, /select\s*\{[\s\S]*option\s*\{[\s\S]*background:\s*#fffaf6/);
+    assert.doesNotMatch(stylesheet, /select\s*\{[\s\S]*background:\s*#101217/);
+  });
+
   it("keeps helper copy concise and labels optional AI patterns clearly", () => {
     const visualizer = readFileSync(
       "components/pickguard/PickguardVisualizer.tsx",

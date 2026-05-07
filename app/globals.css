@@ -1,13 +1,14 @@
 :root {
-  --bg: #101114;
-  --panel: #181a1f;
-  --panel-soft: #20232a;
-  --ink: #f5f3ee;
-  --muted: #b9b2a7;
-  --line: #333841;
-  --accent: #d7a84f;
-  --accent-strong: #f0bf61;
-  --danger: #ffdf9e;
+  --bg: #f8f1f4;
+  --panel: #fffaf6;
+  --panel-soft: #f4ece7;
+  --ink: #2b171d;
+  --muted: #775f62;
+  --line: #decac5;
+  --accent: #9f2f46;
+  --accent-strong: #d1913c;
+  --danger: #7b3329;
+  --teal: #2f7f83;
 }
 
 * {
@@ -21,7 +22,7 @@ html {
 body {
   min-height: 100%;
   margin: 0;
-  background: var(--bg);
+  background: linear-gradient(180deg, var(--bg) 0%, #fffaf6 45%, #eef6f4 100%);
   color: var(--ink);
   font-family:
     Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
@@ -36,13 +37,23 @@ textarea {
 }
 
 select {
-  background: #101217;
+  background: #fffaf6;
   border: 1px solid var(--line);
   border-radius: 8px;
   color: var(--ink);
   min-height: 38px;
   padding: 8px 10px;
   width: 100%;
+}
+
+select:focus {
+  border-color: var(--accent);
+  outline: 2px solid rgba(159, 47, 70, 0.18);
+}
+
+select option {
+  background: #fffaf6;
+  color: var(--ink);
 }
 
 button {
@@ -117,24 +128,26 @@ a {
 .primary-link,
 .primary-button {
   background: var(--accent);
-  color: #17130b;
+  color: #fffaf6;
 }
 
 .primary-link:hover,
 .primary-button:hover {
   background: var(--accent-strong);
+  color: var(--ink);
 }
 
 .secondary-button,
 .icon-button {
-  background: #242831;
+  background: #fffaf6;
   border-color: var(--line);
   color: var(--ink);
 }
 
 .secondary-button:hover,
 .icon-button:hover {
-  background: #2d323d;
+  background: #f4ece7;
+  border-color: #caa9a4;
 }
 
 .visualizer-page {
@@ -150,7 +163,8 @@ a {
 }
 
 .disclaimer {
-  border: 1px solid rgba(215, 168, 79, 0.42);
+  background: rgba(209, 145, 60, 0.1);
+  border: 1px solid rgba(209, 145, 60, 0.38);
   border-radius: 8px;
   color: var(--danger);
   max-width: 960px;
@@ -173,6 +187,7 @@ a {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 8px;
+  box-shadow: 0 12px 30px rgba(74, 35, 46, 0.08);
   padding: 16px;
 }
 
@@ -207,10 +222,10 @@ a {
 }
 
 .rotate-photo-example {
-  background: #151820;
-  border: 1px solid #343b48;
+  background: #fffaf6;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.34);
+  box-shadow: 0 18px 42px rgba(74, 35, 46, 0.18);
   display: grid;
   gap: 8px;
   left: 0;
@@ -234,7 +249,7 @@ a {
 }
 
 .rotate-photo-example img {
-  border: 1px solid #343b48;
+  border: 1px solid var(--line);
   border-radius: 6px;
   display: block;
   height: auto;
@@ -252,7 +267,7 @@ a {
 .upload-drop {
   align-items: center;
   background: var(--panel-soft);
-  border: 1px dashed #555b66;
+  border: 1px dashed #b99a95;
   border-radius: 8px;
   display: flex;
   gap: 10px;
@@ -281,7 +296,7 @@ a {
 }
 
 .cutout-progress-bar {
-  background: #101217;
+  background: #fff7ef;
   border: 1px solid var(--line);
   border-radius: 999px;
   height: 8px;
@@ -319,7 +334,7 @@ a {
 }
 
 .manual-outline-toggle:hover:not(:disabled) {
-  color: var(--text);
+  color: var(--teal);
 }
 
 .manual-outline-toggle:disabled {
@@ -328,10 +343,10 @@ a {
 }
 
 .manual-outline-example {
-  background: #151820;
-  border: 1px solid #343b48;
+  background: #fffaf6;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.34);
+  box-shadow: 0 18px 42px rgba(74, 35, 46, 0.18);
   display: grid;
   gap: 8px;
   left: 0;
@@ -355,7 +370,7 @@ a {
 }
 
 .manual-outline-example-art {
-  border: 1px solid #343b48;
+  border: 1px solid var(--line);
   border-radius: 6px;
   display: block;
   height: auto;
@@ -371,7 +386,7 @@ a {
 }
 
 .manual-cutout-editor {
-  background: #111318;
+  background: #fff7ef;
   border: 1px solid var(--line);
   border-radius: 8px;
   display: grid;
@@ -382,18 +397,18 @@ a {
 
 .manual-cutout-frame {
   background:
-    linear-gradient(45deg, #17191f 25%, transparent 25%),
-    linear-gradient(-45deg, #17191f 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #17191f 75%),
-    linear-gradient(-45deg, transparent 75%, #17191f 75%),
-    #0c0d10;
+    linear-gradient(45deg, #e2edf0 25%, transparent 25%),
+    linear-gradient(-45deg, #e2edf0 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #e2edf0 75%),
+    linear-gradient(-45deg, transparent 75%, #e2edf0 75%),
+    #f8fbfb;
   background-position:
     0 0,
     0 8px,
     8px -8px,
     -8px 0;
   background-size: 16px 16px;
-  border: 1px solid #2a2f38;
+  border: 1px solid #c9d7d9;
   border-radius: 6px;
   cursor: crosshair;
   overflow: hidden;
@@ -430,10 +445,10 @@ a {
 
 .manual-preview-loading {
   align-items: center;
-  background: rgba(12, 13, 16, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 250, 246, 0.88);
+  border: 1px solid rgba(47, 127, 131, 0.3);
   border-radius: 999px;
-  color: #56cffa;
+  color: var(--teal);
   display: flex;
   height: 34px;
   justify-content: center;
@@ -446,40 +461,40 @@ a {
 }
 
 .manual-cutout-fill {
-  fill: rgba(215, 168, 79, 0.22);
+  fill: rgba(47, 127, 131, 0.18);
   stroke: none;
 }
 
 .manual-cutout-line {
   fill: none;
-  stroke: #f0bf61;
+  stroke: var(--accent-strong);
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 0.75;
 }
 
 .manual-cutout-point {
-  fill: #46d9ff;
-  stroke: #0b2630;
+  fill: #3ec3d4;
+  stroke: #123c42;
   stroke-width: 0.45;
 }
 
 .manual-cutout-point.is-close-handle {
-  fill: #ffe28a;
-  stroke: #111827;
+  fill: #f5cc65;
+  stroke: #3c2418;
   stroke-width: 0.55;
 }
 
 .manual-target-point {
-  fill: #ff5a62;
-  stroke: #fff1cf;
+  fill: #e44d68;
+  stroke: #fff7ef;
   stroke-width: 0.6;
 }
 
 .manual-erase-stroke {
   fill: none;
   opacity: 0.82;
-  stroke: #ff5a62;
+  stroke: #e44d68;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -495,7 +510,7 @@ a {
 }
 
 .source-mode-row {
-  background: #111318;
+  background: #fff4ee;
   border: 1px solid var(--line);
   border-radius: 8px;
   display: grid;
@@ -524,21 +539,21 @@ a {
 }
 
 .source-mode-option:hover {
-  background: #20242c;
+  background: #f8e8e8;
   color: var(--ink);
 }
 
 .source-mode-option.is-selected {
-  background: rgba(215, 168, 79, 0.12);
-  border-color: rgba(240, 191, 97, 0.68);
+  background: rgba(209, 145, 60, 0.13);
+  border-color: rgba(159, 47, 70, 0.48);
   color: var(--ink);
 }
 
 .source-mode-preview {
-  background: #111318;
-  border: 1px solid rgba(240, 191, 97, 0.58);
+  background: #fffaf6;
+  border: 1px solid rgba(159, 47, 70, 0.36);
   border-radius: 8px;
-  box-shadow: 0 18px 34px rgba(0, 0, 0, 0.42);
+  box-shadow: 0 18px 34px rgba(74, 35, 46, 0.18);
   left: 50%;
   opacity: 0;
   padding: 10px;
@@ -561,8 +576,8 @@ a {
 }
 
 .source-mode-example {
-  background: #101217;
-  border: 1px solid #3a404b;
+  background: #fffaf6;
+  border: 1px solid var(--line);
   border-radius: 6px;
   display: block;
   height: 170px;
@@ -590,10 +605,10 @@ a {
 }
 
 .source-mode-recommendation {
-  background: rgba(240, 191, 97, 0.16);
-  border: 1px solid rgba(240, 191, 97, 0.5);
+  background: rgba(209, 145, 60, 0.16);
+  border: 1px solid rgba(159, 47, 70, 0.28);
   border-radius: 999px;
-  color: var(--accent-strong);
+  color: var(--accent);
   display: inline-block;
   font-size: 0.66rem;
   font-weight: 850;
@@ -652,8 +667,8 @@ a {
 
 .template-button.is-selected,
 .design-card.is-selected {
-  border-color: var(--accent-strong);
-  box-shadow: 0 0 0 2px rgba(215, 168, 79, 0.2);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(159, 47, 70, 0.14);
 }
 
 .template-button strong,
@@ -675,7 +690,7 @@ a {
 }
 
 .prompt-input {
-  background: #101217;
+  background: #fffaf6;
   border: 1px solid var(--line);
   border-radius: 8px;
   color: var(--ink);
@@ -704,7 +719,7 @@ a {
 }
 
 .editor-panel {
-  background: #111318;
+  background: #fffaf6;
   border: 1px solid var(--line);
   border-radius: 8px;
   overflow: hidden;
@@ -716,18 +731,18 @@ a {
 
 .editor-stage {
   background:
-    linear-gradient(45deg, #17191f 25%, transparent 25%),
-    linear-gradient(-45deg, #17191f 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #17191f 75%),
-    linear-gradient(-45deg, transparent 75%, #17191f 75%),
-    #0c0d10;
+    linear-gradient(45deg, #e2edf0 25%, transparent 25%),
+    linear-gradient(-45deg, #e2edf0 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #e2edf0 75%),
+    linear-gradient(-45deg, transparent 75%, #e2edf0 75%),
+    #f8fbfb;
   background-position:
     0 0,
     0 10px,
     10px -10px,
     -10px 0;
   background-size: 20px 20px;
-  border: 1px solid #2a2f38;
+  border: 1px solid #c9d7d9;
   border-radius: 8px;
   margin: 0 auto;
   max-height: 72vh;
@@ -784,7 +799,7 @@ a {
 
 .transform-handle {
   background: var(--accent-strong);
-  border: 2px solid #121212;
+  border: 2px solid #fffaf6;
   border-radius: 999px;
   height: 12px;
   position: absolute;
@@ -821,7 +836,7 @@ a {
 }
 
 .string-controls {
-  background: #151820;
+  background: #fff4ee;
   border-top: 1px solid var(--line);
   display: grid;
   gap: 12px;
@@ -884,10 +899,10 @@ a {
 }
 
 .string-handle {
-  background: #46d9ff;
-  border: 3px solid #0b2630;
+  background: #3ec3d4;
+  border: 3px solid #123c42;
   border-radius: 5px;
-  box-shadow: 0 0 0 2px rgba(70, 217, 255, 0.3);
+  box-shadow: 0 0 0 2px rgba(47, 127, 131, 0.26);
   height: 17px;
   pointer-events: auto;
   position: absolute;
@@ -908,8 +923,8 @@ a {
 }
 
 .export-current-version-note {
-  background: rgba(215, 168, 79, 0.12);
-  border: 1px solid rgba(215, 168, 79, 0.54);
+  background: rgba(209, 145, 60, 0.12);
+  border: 1px solid rgba(209, 145, 60, 0.45);
   border-radius: 8px;
   color: var(--danger);
   font-size: 0.92rem;
@@ -991,7 +1006,7 @@ a {
 }
 
 .seo-related-links a {
-  color: var(--accent-strong);
+  color: var(--accent);
   font-size: 0.92rem;
   font-weight: 700;
   text-decoration: underline;
@@ -999,7 +1014,7 @@ a {
 }
 
 .seo-related-links a:hover {
-  color: var(--ink);
+  color: var(--teal);
 }
 
 .seo-landing-page {
@@ -1023,8 +1038,8 @@ a {
 }
 
 .seo-landing-note {
-  background: rgba(215, 168, 79, 0.12);
-  border: 1px solid rgba(215, 168, 79, 0.54);
+  background: rgba(209, 145, 60, 0.12);
+  border: 1px solid rgba(209, 145, 60, 0.45);
   border-radius: 8px;
   color: var(--danger);
   margin-top: 18px;
