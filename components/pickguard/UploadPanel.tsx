@@ -74,11 +74,17 @@ export function UploadPanel({
   const [resultEraseRadius, setResultEraseRadius] = useState(24);
   const [resultEraseApplying, setResultEraseApplying] = useState(false);
   const [photoRotating, setPhotoRotating] = useState(false);
+  const [readingFile, setReadingFile] = useState(false);
   const [pickguardSourceMode, setPickguardSourceMode] =
     useState<PickguardSourceMode>("single");
   const displayPhoto = manualResultPhoto ?? sourcePhoto ?? photo;
 
   async function handleFile(file: File | undefined) {
+    if (!file) return;
+    if (!["image/jpeg", "image/png"].includes(file.type)) {
+      setError(errorLabel);
+      return;
+    }
     setError(null);
     setCutout({ status: "idle", progress: 0 });
     setManualOpen(false);
@@ -91,13 +97,6 @@ export function UploadPanel({
     setManualResultHistory([]);
     previewRequestRef.current += 1;
     setSourcePhoto(null);
-
-    if (!file) return;
-
-    if (!["image/jpeg", "image/png"].includes(file.type)) {
-      setError(errorLabel);
-      return;
-    }
 
     const dataUrl = await readFileAsDataUrl(file);
     const dimensions = await readImageDimensions(dataUrl);
@@ -323,9 +322,21 @@ export function UploadPanel({
           ref={inputRef}
           accept="image/jpeg,image/png"
           className="file-input"
-          disabled={cutout.status === "removing"}
+          disabled={readingFile || photoRotating || cutout.status === "removing"}
           type="file"
-          onChange={(event) => void handleFile(event.target.files?.[0])}
+          onChange={async (event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (!file) return;
+            setReadingFile(true);
+            try {
+              await handleFile(file);
+            } catch {
+              setError("This image could not be opened. Choose another JPG or PNG.");
+            } finally {
+              setReadingFile(false);
+            }
+          }}
         />
       </label>
       {removeBackground ? (
@@ -336,7 +347,7 @@ export function UploadPanel({
           <button
             aria-describedby="rotate-photo-helper-text"
             className="secondary-button photo-rotate-button"
-            disabled={photoRotating}
+            disabled={photoRotating || readingFile}
             type="button"
             onClick={() => void handleRotateGuitarPhoto()}
           >
@@ -446,7 +457,7 @@ export function UploadPanel({
           {displayPhoto.name} - {displayPhoto.width} x {displayPhoto.height}px
         </p>
       ) : null}
-      {error ? <p className="helper-text">{error}</p> : null}
+      {error ? <p className="helper-text" role="alert">{error}</p> : null}
     </section>
   );
 }

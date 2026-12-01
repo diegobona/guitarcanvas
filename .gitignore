@@ -4,5 +4,6 @@ out/
 build/
 *.tsbuildinfo
 .env*
+!.env.example
 .next-dev.out.log
 .next-dev.err.log

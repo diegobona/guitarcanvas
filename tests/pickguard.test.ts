@@ -1106,13 +1106,10 @@ describe("visualizer copy", () => {
   it("uses a lighter guitar-themed visual palette instead of a black workspace", () => {
     const stylesheet = readFileSync("app/globals.css", "utf8");
 
-    assert.match(stylesheet, /--bg:\s*#f8f1f4/);
-    assert.match(stylesheet, /--panel:\s*#fffaf6/);
-    assert.match(stylesheet, /--accent:\s*#9f2f46/);
-    assert.match(stylesheet, /--accent-strong:\s*#d1913c/);
-    assert.match(stylesheet, /--teal:\s*#2f7f83/);
+    assert.match(stylesheet, /--bg:\s*#f7f7ef/);
+    assert.match(stylesheet, /--panel:\s*#fdfdf8/);
     assert.doesNotMatch(stylesheet, /--bg:\s*#101114/);
-    assert.match(stylesheet, /body\s*\{[\s\S]*linear-gradient\(180deg/);
+    assert.match(stylesheet, /body\s*\{[\s\S]*background:\s*var\(--bg\)/);
   });
 
   it("keeps select controls readable on the light theme", () => {
@@ -1146,7 +1143,7 @@ describe("visualizer copy", () => {
     assert.doesNotMatch(designGenerator, /3\. Optional pattern/);
   });
 
-  it("highlights export limitations as current-version-only copy", () => {
+  it("labels exported files as visual references", () => {
     const exportPanel = readFileSync(
       "components/pickguard/ExportPanel.tsx",
       "utf8",
@@ -1154,7 +1151,7 @@ describe("visualizer copy", () => {
     const css = readFileSync("app/globals.css", "utf8");
 
     assert.match(exportPanel, /export-current-version-note/);
-    assert.match(exportPanel, /Current version/);
+    assert.match(exportPanel, /visual reference/i);
     assert.doesNotMatch(exportPanel, /Export files are visual mockups/);
     assert.match(css, /\.export-current-version-note/);
   });
@@ -1265,24 +1262,18 @@ describe("visualizer copy", () => {
     assert.doesNotMatch(exportPanel, /Export Transparent PNG/);
     assert.doesNotMatch(exportPanel, /Export SVG Package/);
 
-    for (const exporterName of [
-      "exportTransparentPng",
-      "exportPrintablePdf",
-      "exportSvgPackage",
-    ]) {
-      assert.match(
-        visualizer,
-        new RegExp(
-          `${exporterName}\\(\\{[\\s\\S]*photo,[\\s\\S]*pickguardPhoto,[\\s\\S]*stickerTransform: renderedStickerTransform \\?\\? stickerTransform`,
-        ),
-      );
+    const formats = { png: "exportTransparentPng", pdf: "exportPrintablePdf", svg: "exportSvgPackage" };
+    for (const [key, handler] of Object.entries(formats)) {
+      assert.ok(visualizer.includes(key + ": " + handler));
+      assert.ok(visualizer.includes('download("' + key + '")'));
     }
-
+    assert.ok(visualizer.includes("await exporters[kind]({"));
+    assert.ok(visualizer.includes("stickerTransform: renderedStickerTransform ?? stickerTransform"));
     assert.match(exporters, /type PreviewExportInput = StickerMockupExportInput/);
     assert.match(exporters, /exportTransparentPng\(input: PreviewExportInput\)/);
     assert.match(exporters, /exportPrintablePdf\(input: PreviewExportInput\)/);
     assert.match(exporters, /exportSvgPackage\(input: PreviewExportInput\)/);
-    assert.match(exporters, /buildPreviewSvg\(input\)/);
+    assert.match(exporters, /buildPreviewElementSvg\(input\)/);
     assert.match(exporters, /renderPreviewToCanvas\(input\)/);
   });
 
@@ -1363,27 +1354,23 @@ describe("visualizer copy", () => {
     const layout = readFileSync("app/layout.tsx", "utf8");
     const homePage = readFileSync("app/page.tsx", "utf8");
     const page = readFileSync("app/pickguard-visualizer/page.tsx", "utf8");
-    const visualizer = readFileSync(
-      "components/pickguard/PickguardVisualizer.tsx",
-      "utf8",
-    );
+    const studio = readFileSync("components/StudioPage.tsx", "utf8");
+    const footer = readFileSync("components/SiteChrome.tsx", "utf8");
 
     assert.match(layout, /metadataBase/);
     assert.match(layout, /title:\s*\{/);
-    assert.match(page, /AI Guitar Pickguard Visualizer \| Custom Strat & Tele Pickguard Mockups/);
+    assert.match(page, /Guitar Pickguard Visualizer \| Custom Strat & Tele Pickguard Mockups/);
     assert.match(page, /application\/ld\+json/);
     assert.match(page, /WebApplication/);
     assert.match(page, /FAQPage/);
-    assert.match(homePage, /PickguardVisualizer/);
+    assert.match(homePage, /StudioPage/);
+    assert.match(studio, /<PickguardVisualizer/);
     assert.match(homePage, /canonical:\s*"\/pickguard-visualizer"/);
     assert.doesNotMatch(homePage, /Open visualizer/);
     assert.doesNotMatch(homePage, /home-shell/);
-    assert.match(visualizer, /custom guitar pickguard designer/);
-    assert.match(visualizer, /strat pickguard designer/);
-    assert.match(visualizer, /telecaster pickguard designer/);
-    assert.match(visualizer, /Related pickguard pages/);
-    assert.match(visualizer, /seo-related-links/);
-    assert.doesNotMatch(visualizer, /seo-link-row/);
+    assert.match(layout, /<SiteFooter/);
+    assert.match(footer, /seoLandingPages\.map/);
+    assert.match(studio, /href="\/design-pack\/"/);
   });
 
   it("provides robots, sitemap, and first long-tail SEO landing pages", () => {

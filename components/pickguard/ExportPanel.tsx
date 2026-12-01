@@ -21,7 +21,7 @@ export function ExportPanel({
 }: ExportPanelProps) {
   return (
     <section className="panel">
-      <h2>4. Export</h2>
+      <h2>Download formats</h2>
       <div className="export-grid">
         <button
           className="secondary-button"
@@ -61,8 +61,8 @@ export function ExportPanel({
         </button>
       </div>
       <p className="export-current-version-note">
-        Current version: exports are for visual mockups and print reference only.
-        CNC-ready templates and exact screw-hole cutting accuracy are not supported yet.
+        These files show the placement and finish on your guitar.
+        Use them as a visual reference.
       </p>
     </section>
   );

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
 
 import "./globals.css";
+import "./studio.css";
 
 const siteUrl = new URL(
   process.env.NEXT_PUBLIC_SITE_URL ?? "https://guitarcanvas.net",
@@ -10,7 +12,7 @@ export const metadata: Metadata = {
   metadataBase: siteUrl,
   applicationName: "GuitarCanvas",
   title: {
-    default: "GuitarCanvas | AI Guitar Pickguard Visualizer",
+    default: "GuitarCanvas | Guitar Pickguard Studio",
     template: "%s | GuitarCanvas",
   },
   description:
@@ -20,7 +22,6 @@ export const metadata: Metadata = {
     "custom guitar pickguard designer",
     "strat pickguard designer",
     "telecaster pickguard designer",
-    "AI guitar pickguard",
     "custom pickguard mockup",
   ],
   creator: "GuitarCanvas",
@@ -32,13 +33,13 @@ export const metadata: Metadata = {
     type: "website",
     url: "/",
     siteName: "GuitarCanvas",
-    title: "GuitarCanvas | AI Guitar Pickguard Visualizer",
+    title: "GuitarCanvas | Guitar Pickguard Studio",
     description:
-      "Upload a guitar photo and preview custom pickguard mockups before you cut, print, or order a design.",
+      "Explore pickguard finishes on a real guitar and save your own mockup.",
   },
   twitter: {
     card: "summary_large_image",
-    title: "GuitarCanvas | AI Guitar Pickguard Visualizer",
+    title: "GuitarCanvas | Guitar Pickguard Studio",
     description:
       "Design custom guitar pickguard mockups online with guitar-photo previews and export references.",
   },
@@ -55,7 +56,11 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <SiteHeader />
+        {children}
+        <SiteFooter />
+      </body>
     </html>
   );
 }

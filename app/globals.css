@@ -1,12 +1,12 @@
 :root {
-  --bg: #f8f1f4;
-  --panel: #fffaf6;
-  --panel-soft: #f4ece7;
-  --ink: #2b171d;
-  --muted: #775f62;
-  --line: #decac5;
-  --accent: #9f2f46;
-  --accent-strong: #d1913c;
+  --bg: #f7f7ef;
+  --panel: #fdfdf8;
+  --panel-soft: #f1f2e9;
+  --ink: #192923;
+  --muted: #53675e;
+  --line: #d7ddd4;
+  --accent: #205143;
+  --accent-strong: #cb7655;
   --danger: #7b3329;
   --teal: #2f7f83;
 }
@@ -22,7 +22,7 @@ html {
 body {
   min-height: 100%;
   margin: 0;
-  background: linear-gradient(180deg, var(--bg) 0%, #fffaf6 45%, #eef6f4 100%);
+  background: var(--bg);
   color: var(--ink);
   font-family:
     Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",

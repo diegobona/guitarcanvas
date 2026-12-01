@@ -12,7 +12,7 @@ const landingRoutes = [
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date();
-  const routes = ["/", "/pickguard-visualizer"];
+  const routes = ["/", "/pickguard-visualizer", "/design-pack"];
 
   return [
     ...routes.map((route) => ({

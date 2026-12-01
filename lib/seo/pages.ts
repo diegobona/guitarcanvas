@@ -19,8 +19,8 @@ export const seoLandingPages: SeoLandingPage[] = [
     intro:
       "Use GuitarCanvas to preview a custom Strat pickguard on your own guitar photo before you order material, print a reference, or compare design ideas.",
     bullets: [
-      "Upload a Stratocaster-style guitar photo and align a pickguard image on top.",
-      "Preview tortoise, pearloid, paisley, floral, and other custom pickguard looks.",
+      "Upload your Strat photo, choose the Strat outline, and position it over your existing guard.",
+      "Compare tortoiseshell, pearl, mint, and black finishes on the same guitar.",
       "Export visual mockups and print references for discussion with a maker or shop.",
     ],
     keywords: [
@@ -61,7 +61,7 @@ export const seoLandingPages: SeoLandingPage[] = [
     bullets: [
       "Preview a custom pickguard shape or artwork on your own guitar image.",
       "Use the mockup as a design reference for color, scale, and placement.",
-      "Export current-version visual references while CNC-ready templates are still in progress.",
+      "Save a mockup or print reference to share with your designer.",
     ],
     keywords: [
       "custom guitar pickguard designer",
@@ -85,7 +85,6 @@ export const seoLandingPages: SeoLandingPage[] = [
     ],
     keywords: [
       "guitar pickguard visualizer",
-      "AI guitar pickguard visualizer",
       "custom pickguard mockup",
     ],
     toolHref: "/pickguard-visualizer/?intent=visualizer",

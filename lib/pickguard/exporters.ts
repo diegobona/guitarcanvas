@@ -38,7 +38,7 @@ type StickerMockupExportInput = {
   pickguardPhoto: UploadedPhoto;
   previewElement?: HTMLElement | null;
   stickerTransform: StickerTransform | RenderedStickerTransform;
-  overlayDesign?: GeneratedDesign;
+  overlayDesign?: Pick<GeneratedDesign, "imageDataUrl">;
   stringOverlay?: ExportStringOverlay;
   template?: PickguardTemplate;
 };
@@ -47,7 +47,7 @@ type PreviewExportInput = StickerMockupExportInput;
 
 type StickerExportInput = {
   pickguardPhoto: UploadedPhoto;
-  overlayDesign?: GeneratedDesign;
+  overlayDesign?: Pick<GeneratedDesign, "imageDataUrl">;
 };
 
 export function buildSvgPackage({ template, design }: SvgPackageInput) {
@@ -95,9 +95,7 @@ export function buildStickerSvgPackage({
 }
 
 export async function exportSvgPackage(input: PreviewExportInput) {
-  const svg = input.previewElement
-    ? await buildPreviewElementSvg(input)
-    : buildPreviewSvg(input);
+  const svg = await buildPreviewElementSvg(input);
   downloadBlob(
     new Blob([svg], { type: "image/svg+xml;charset=utf-8" }),
     "guitar-pickguard-preview.svg",

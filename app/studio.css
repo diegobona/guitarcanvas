@@ -1,0 +1,81 @@
+:root {
+  --studio-width: 1280px;
+  --studio-gutter: clamp(18px, 4.5vw, 76px);
+}
+
+body {
+  font-family: Inter, "Segoe UI", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible { outline: 3px solid #357e70; outline-offset: 4px; }
+.site-header { border-bottom: 1px solid var(--line); }
+.site-header-inner, .studio-page, .site-footer {
+  width: min(calc(100% - 2 * var(--studio-gutter)), var(--studio-width));
+  margin-inline: auto;
+}
+.site-header-inner, .site-footer, .site-header nav, .site-footer nav,
+.brand-wordmark, .pack-nav-link, .studio-jump, .offer-link {
+  display: flex;
+  align-items: center;
+}
+.site-header-inner { min-height: 72px; justify-content: space-between; }
+.brand-wordmark { gap: 11px; width: max-content; font-size: 1.35rem; line-height: 1; color: var(--ink); font-weight: 750; letter-spacing: -.075em; }
+.brand-pick {
+  width: 25px; height: 27px; display: grid; place-items: center;
+  border-radius: 55% 55% 56% 18%; transform: rotate(-42deg); background: var(--accent);
+}
+.brand-pick i { display: block; width: 8px; height: 12px; border: 1.5px solid #f1d7b7; border-radius: 50% 50% 55% 20%; }
+.site-header nav { gap: clamp(18px,3.2vw,48px); color: var(--ink); font-size: .88rem; font-weight: 600; }
+.site-header nav > a, .site-footer nav > a { padding-block: 10px; }
+.site-header nav > a:hover, .site-footer nav a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.site-header .pack-nav-link {
+  gap: 8px; border: 1px solid #b7c6b9; border-radius: 30px; padding: 9px 16px;
+}
+.studio-intro { padding: clamp(22px,3vw,44px) 0 22px; display: flex; align-items: end; justify-content: space-between; gap: 20px; }
+.studio-intro h1, .studio-offer h2 {
+  font-family: "Iowan Old Style", Baskerville, Georgia, serif; font-weight: 500;
+  letter-spacing: -.055em; line-height: 1.02; margin: 0; text-wrap: balance;
+}
+.studio-intro h1 { font-size: clamp(2.8rem,5.4vw,5.2rem); }
+.studio-intro h1 em { color: var(--accent); font-weight: 400; }
+.studio-intro p, .studio-offer p { margin: 11px 0 0; line-height: 1.55; color: var(--muted); }
+.studio-jump { gap: 9px; font: 600 .72rem/1.5 ui-monospace,Consolas,monospace; letter-spacing: .04em; text-transform: uppercase; padding: 7px 0; color: var(--accent); white-space: nowrap; }
+#preview { scroll-margin-top: 16px; }
+.preview-questions {
+  width: min(calc(100% - 2 * var(--studio-gutter)), var(--studio-width)); margin: 0 auto 30px;
+}
+.preview-questions details { padding: 13px 0; border-top: 1px solid var(--line); }
+.preview-questions summary { cursor: pointer; font-weight: 600; }
+.preview-questions p { color: var(--muted); max-width: 72ch; line-height: 1.55; }
+.studio-offer {
+  margin: clamp(26px,4vw,52px) 0; padding: clamp(22px,3.5vw,52px);
+  display: flex; align-items: center; justify-content: space-between; gap: 35px;
+  background: #e7eddf; border: 1px solid #d0dccb; border-radius: 14px;
+}
+.studio-offer h2 { font-size: clamp(1.85rem,3.3vw,3.3rem); color: #193e31; }
+.studio-offer p { max-width: 63ch; color: #415a4d; }
+.offer-link {
+  flex: none; gap: 12px; padding: 13px 19px; border-radius: 30px;
+  background: var(--accent); color: white; font-size: .93rem; font-weight: 600;
+}
+.offer-link:hover { background: #123c30; }
+.site-footer {
+  border-top: 1px solid var(--line); padding: 25px 0 36px; gap: 24px; justify-content: space-between;
+}
+.site-footer .brand-wordmark { font-size: 1.12rem; }
+.site-footer .brand-pick { width: 20px; height: 22px; }
+.site-footer nav { flex-wrap: wrap; column-gap: 18px; justify-content: end; color: var(--muted); font-size: .79rem; }
+@media (max-width: 760px) {
+  .studio-offer, .site-footer { align-items: start; flex-direction: column; gap: 20px; }
+  .site-footer nav { justify-content: start; }
+  .studio-jump { display: none; }
+}
+@media (max-width: 480px) {
+  .site-header-inner { min-height: 60px; }
+  .site-header nav { gap: 12px; font-size: .8rem; }
+  .site-header .pack-nav-link { padding: 8px 10px; gap: 3px; }
+  .brand-wordmark { font-size: 1.12rem; gap: 7px; }
+  .brand-pick { width: 20px; height: 23px; }
+  .studio-intro p { font-size: .93rem; }
+}

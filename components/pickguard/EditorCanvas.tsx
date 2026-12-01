@@ -31,7 +31,7 @@ type EditorCanvasProps = {
   photo: UploadedPhoto | null;
   pickguardPhoto: UploadedPhoto | null;
   template: PickguardTemplate;
-  design: GeneratedDesign | null;
+  design: Pick<GeneratedDesign, "imageDataUrl"> | null;
   transform: PickguardTransform;
   stickerTransform: StickerTransform;
   stringOverlay: StringOverlay | null;
@@ -302,6 +302,7 @@ export function EditorCanvas({
                 className="pickguard-photo-overlay"
                 ref={stickerOverlayRef}
                 role="button"
+                aria-label="Move pickguard with the arrow keys"
                 tabIndex={0}
                 style={{
                   left: photoFrame.x + stickerTransform.x * ratio,
@@ -311,6 +312,21 @@ export function EditorCanvas({
                   transform: `translate(-50%, -50%) rotate(${stickerTransform.rotation}deg) scale(${stickerTransform.scale})`,
                 }}
                 onPointerCancel={stopDrag}
+                onKeyDown={(event) => {
+                  const step = (event.shiftKey ? 10 : 1) / ratio;
+                  const deltas: Record<string, [number, number]> = {
+                    ArrowLeft: [-step, 0], ArrowRight: [step, 0],
+                    ArrowUp: [0, -step], ArrowDown: [0, step],
+                  };
+                  const delta = deltas[event.key];
+                  if (!delta) return;
+                  event.preventDefault();
+                  onStickerTransformChange({
+                    ...stickerTransform,
+                    x: clamp(stickerTransform.x + delta[0], 0, photo.width),
+                    y: clamp(stickerTransform.y + delta[1], 0, photo.height),
+                  });
+                }}
                 onPointerDown={handleStickerPointerDown}
                 onPointerMove={handleStickerPointerMove}
                 onPointerUp={stopDrag}
@@ -426,7 +442,7 @@ export function EditorCanvas({
           <span>Scale pickguard</span>
           <input
             disabled={!photo || !pickguardPhoto}
-            max="2.5"
+            max={photo && stickerBase ? Math.max(2.5, photo.width / stickerBase.width) : 2.5}
             min="0.35"
             step="0.01"
             type="range"

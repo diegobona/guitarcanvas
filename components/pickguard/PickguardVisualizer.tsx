@@ -1,297 +1,255 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
 import Link from "next/link";
+import { ArrowDownToLine, ArrowUpRight, Check, ChevronDown, SlidersHorizontal } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { DesignGenerator } from "./DesignGenerator";
 import { EditorCanvas } from "./EditorCanvas";
 import { ExportPanel } from "./ExportPanel";
 import { UploadPanel, type PickguardSourceMode } from "./UploadPanel";
-import { getTemplateById } from "@/lib/pickguard/templates";
 import {
-  exportMockupJpg,
-  exportPrintablePdf,
-  exportSvgPackage,
-  exportTransparentPng,
-} from "@/lib/pickguard/exporters";
-import {
-  getInitialStringOverlay,
-  getInitialStickerTransform,
-  getInitialTransform,
-  type PickguardTransform,
-  type RenderedStickerTransform,
-  type StickerTransform,
-  type StringOverlay,
-  type UploadedPhoto,
+  getInitialStickerTransform, getInitialStringOverlay,
+  type RenderedStickerTransform, type StickerTransform, type StringOverlay, type UploadedPhoto,
 } from "@/lib/pickguard/geometry";
+import { getTemplateById } from "@/lib/pickguard/templates";
+import { generateDesigns } from "@/lib/pickguard/patternGenerator";
+import { finishes, getPreviewGuard, type FinishId, type PreviewShape } from "@/lib/pickguard/previewMaterials";
+import { rememberBriefSelection } from "@/lib/pickguard/briefSelection";
 import {
-  generateDesigns,
-  type GeneratedDesign,
-} from "@/lib/pickguard/patternGenerator";
+  exportMockupJpg, exportPrintablePdf, exportSvgPackage, exportTransparentPng,
+} from "@/lib/pickguard/exporters";
+
+import "./preview.css";
+
+type StudioSession = {
+  mode: "sample" | "own";
+  demoFinish: FinishId;
+  ownFinish: FinishId;
+  shape: PreviewShape;
+  photo: UploadedPhoto | null;
+  customGuard: UploadedPhoto | null;
+  useCustomGuard: boolean;
+  useOriginalArtwork: boolean;
+  patternId: string | null;
+  stickerTransform: StickerTransform;
+  stringOverlay: StringOverlay | null;
+};
+
+const initialSession: StudioSession = {
+  mode: "sample", demoFinish: "tortoise", ownFinish: "tortoise", shape: "strat",
+  photo: null, customGuard: null, useCustomGuard: false, useOriginalArtwork: false, patternId: null,
+  stickerTransform: { x: 0, y: 0, scale: 1, rotation: 0 }, stringOverlay: null,
+};
+
+// Keep the draft in this tab while the visitor reads the design-pack page.
+let tabSession: StudioSession | undefined;
+
+const exporters = { mockup: exportMockupJpg, png: exportTransparentPng, pdf: exportPrintablePdf, svg: exportSvgPackage };
 
 export function PickguardVisualizer() {
-  const [photo, setPhoto] = useState<UploadedPhoto | null>(null);
-  const [pickguardPhoto, setPickguardPhoto] = useState<UploadedPhoto | null>(
-    null,
-  );
-  const [prompt, setPrompt] = useState("");
-  const [designs, setDesigns] = useState<GeneratedDesign[]>([]);
-  const [selectedDesignId, setSelectedDesignId] = useState<string | null>(null);
-  const [applyGeneratedDesign, setApplyGeneratedDesign] = useState(false);
-  const [transform, setTransform] = useState<PickguardTransform>({
-    x: 420,
-    y: 300,
-    scale: 1,
-    rotation: 0,
-  });
-  const [stickerTransform, setStickerTransform] = useState<StickerTransform>({
-    x: 420,
-    y: 300,
-    scale: 1,
-    rotation: 0,
-  });
-  const [stringOverlay, setStringOverlay] = useState<StringOverlay | null>(null);
-  const [renderedStickerTransform, setRenderedStickerTransform] =
-    useState<RenderedStickerTransform | null>(null);
-  const previewStageRef = useRef<HTMLDivElement | null>(null);
-  const [pickguardPhotoSourceMode, setPickguardPhotoSourceMode] =
-    useState<PickguardSourceMode>("single");
+  const [session, setSession] = useState<StudioSession>(() => tabSession ?? initialSession);
+  const [loadedGuard, setLoadedGuard] = useState<{ key: string; photo: UploadedPhoto } | null>(null);
+  const [guardError, setGuardError] = useState<string | null>(null);
+  const [exportError, setExportError] = useState(false);
   const [exporting, setExporting] = useState<string | null>(null);
+  const [renderedStickerTransform, setRenderedStickerTransform] = useState<RenderedStickerTransform | null>(null);
+  const previewStageRef = useRef<HTMLDivElement | null>(null);
+  const { photo, customGuard, shape, stickerTransform, stringOverlay } = session;
+  const ownView = session.mode === "own" && Boolean(photo);
+  const useCustom = session.useCustomGuard && Boolean(customGuard);
+  const patterns = useMemo(() => ownView && useCustom ? generateDesigns("GuitarCanvas") : [], [ownView, useCustom]);
+  const chosenId = ownView ? session.ownFinish : session.demoFinish;
+  const finish = finishes.find((item) => item.id === chosenId)!;
+  const original = ownView && useCustom && session.useOriginalArtwork;
+  const selectedPattern = ownView && useCustom && !original ? patterns.find((item) => item.id === session.patternId) : undefined;
+  const finishName = original ? "Original artwork" : selectedPattern?.label ?? finish.name;
+  const guardKey = shape + "-" + chosenId;
+  const pickguardPhoto = useCustom ? customGuard : loadedGuard?.key === guardKey ? loadedGuard.photo : null;
+  const template = getTemplateById(shape);
+  const packQuery = new URLSearchParams({ finish: finishName });
+  if (ownView && !useCustom) packQuery.set("model", shape === "strat" ? "Strat" : "Tele");
+  const selection = packQuery.toString();
+  useEffect(() => { rememberBriefSelection(selection); }, [selection]);
 
-  const template = getTemplateById("strat");
-  const selectedDesign =
-    designs.find((design) => design.id === selectedDesignId) ?? null;
-  const activeDesign =
-    applyGeneratedDesign && pickguardPhoto ? selectedDesign : null;
+  useEffect(() => { tabSession = session; }, [session]);
 
-  const handlePreviewStageChange = useCallback((element: HTMLDivElement | null) => {
+  useEffect(() => {
+    if (!ownView || useCustom) return;
+    let current = true;
+    getPreviewGuard(shape, chosenId).then((photo) => {
+      if (current) setLoadedGuard({ key: guardKey, photo });
+    }).catch(() => {
+      if (current) setGuardError(guardKey);
+    });
+    return () => { current = false; };
+  }, [shape, chosenId, guardKey, ownView, useCustom]);
+
+  const patch = useCallback((next: Partial<StudioSession>) => {
+    setSession((previous) => ({ ...previous, ...next }));
+  }, []);
+  const moveSticker = useCallback((value: StickerTransform) => patch({ stickerTransform: value }), [patch]);
+  const moveStrings = useCallback((value: StringOverlay) => patch({ stringOverlay: value }), [patch]);
+  const setPreviewStage = useCallback((element: HTMLDivElement | null) => {
     previewStageRef.current = element;
   }, []);
 
-  function handlePhotoLoaded(nextPhoto: UploadedPhoto) {
-    setPhoto(nextPhoto);
-    setTransform(getInitialTransform(nextPhoto));
-    setStickerTransform(getInitialStickerTransform(nextPhoto));
-    setRenderedStickerTransform(null);
-    setStringOverlay({
-      ...getInitialStringOverlay(nextPhoto),
-      enabled: pickguardPhotoSourceMode === "single",
+  function handleGuitar(nextPhoto: UploadedPhoto) {
+    const newProject = !photo;
+    const requestedShape = new URLSearchParams(window.location.search).get("intent");
+    patch({
+      mode: "own", photo: nextPhoto, ownFinish: ownView ? session.ownFinish : session.demoFinish,
+      shape: newProject && requestedShape === "telecaster" ? "tele" : shape,
+      stickerTransform: getInitialStickerTransform(nextPhoto),
+      stringOverlay: { ...getInitialStringOverlay(nextPhoto), enabled: useCustom && Boolean(stringOverlay?.enabled) },
     });
-  }
-
-  function handlePickguardPhotoLoaded(
-    nextPhoto: UploadedPhoto,
-    sourceMode?: PickguardSourceMode,
-  ) {
-    setPickguardPhoto(nextPhoto);
     setRenderedStickerTransform(null);
-    if (sourceMode) {
-      setPickguardPhotoSourceMode(sourceMode);
-    }
-    if (photo) {
-      setStickerTransform(getInitialStickerTransform(photo));
-      if (sourceMode) {
-        setStringOverlay((currentOverlay) => ({
-          ...(currentOverlay ?? getInitialStringOverlay(photo)),
-          enabled: sourceMode === "single",
-        }));
-      }
-    }
   }
 
-  function handleGenerateDesigns() {
-    const nextDesigns = generateDesigns(prompt);
-    setDesigns(nextDesigns);
-    setSelectedDesignId(nextDesigns[0]?.id ?? null);
-    setApplyGeneratedDesign(true);
+  function handleCustomGuard(nextPhoto: UploadedPhoto, sourceMode?: PickguardSourceMode) {
+    if (!photo) return;
+    patch({
+      customGuard: nextPhoto, useCustomGuard: true, useOriginalArtwork: true, patternId: null,
+      stringOverlay: { ...(stringOverlay ?? getInitialStringOverlay(photo)), enabled: sourceMode === "single" },
+    });
+    setRenderedStickerTransform(null);
   }
 
-  async function runExport(
-    key: string,
-    exporter: () => Promise<void>,
-  ): Promise<void> {
+  const overlayDesign = selectedPattern ?? (ownView && useCustom && !original ? {
+    imageDataUrl: "/images/studio/swatch-" + chosenId + ".webp",
+  } : undefined);
+
+  async function download(kind: keyof typeof exporters) {
+    if (!photo || !pickguardPhoto || exporting) return;
+    setExporting(kind);
+    setExportError(false);
     try {
-      setExporting(key);
-      await exporter();
+      await exporters[kind]({
+        photo, pickguardPhoto, template,
+        stickerTransform: renderedStickerTransform ?? stickerTransform,
+        previewElement: previewStageRef.current,
+        overlayDesign, stringOverlay: useCustom ? stringOverlay ?? undefined : undefined,
+      });
+    } catch {
+      setExportError(true);
     } finally {
       setExporting(null);
     }
   }
 
-  const canExport = Boolean(photo && pickguardPhoto);
-
   return (
-    <main className="visualizer-page">
-      <section className="visualizer-hero">
-        <p className="eyebrow">GuitarCanvas</p>
-        <h1>AI Guitar Pickguard Visualizer</h1>
-        <p>
-          Upload your guitar photo, try custom pickguard designs, and export
-          printable design files.
-        </p>
-      </section>
-
-      <section className="visualizer-grid" aria-label="Pickguard visualizer">
-        <div className="control-stack">
-          <UploadPanel
-            emptyLabel="Upload guitar photo"
-            errorLabel="Please upload a JPG or PNG guitar photo."
-            photo={photo}
-            replaceLabel="Replace guitar photo"
-            title="1. Guitar photo"
-            onPhotoLoaded={handlePhotoLoaded}
-          />
-          <UploadPanel
-            allowPickguardSourceMode
-            emptyLabel="Upload pickguard photo"
-            errorLabel="Please upload a JPG or PNG pickguard photo."
-            photo={pickguardPhoto}
-            replaceLabel="Replace pickguard photo"
-            removeBackground
-            title="2. Pickguard photo"
-            onPhotoLoaded={handlePickguardPhotoLoaded}
-          />
-          <DesignGenerator
-            applyDesign={applyGeneratedDesign}
-            designs={designs}
-            prompt={prompt}
-            selectedDesignId={selectedDesignId}
-            onApplyDesignChange={setApplyGeneratedDesign}
-            onGenerate={handleGenerateDesigns}
-            onPromptChange={setPrompt}
-            onSelectDesign={setSelectedDesignId}
-          />
-          <ExportPanel
-            disabled={!canExport}
-            exporting={exporting}
-            onExportMockup={() => {
-              if (!photo || !pickguardPhoto) return Promise.resolve();
-              return runExport("mockup", () =>
-                exportMockupJpg({
-                  photo,
-                  template,
-                  pickguardPhoto,
-                  previewElement: previewStageRef.current,
-                  stickerTransform: renderedStickerTransform ?? stickerTransform,
-                  overlayDesign: activeDesign ?? undefined,
-                  stringOverlay: stringOverlay ?? undefined,
-                }),
-              );
-            }}
-            onExportPdf={() => {
-              if (!photo || !pickguardPhoto) return Promise.resolve();
-              return runExport("pdf", () =>
-                exportPrintablePdf({
-                  photo,
-                  template,
-                  pickguardPhoto,
-                  previewElement: previewStageRef.current,
-                  stickerTransform: renderedStickerTransform ?? stickerTransform,
-                  overlayDesign: activeDesign ?? undefined,
-                  stringOverlay: stringOverlay ?? undefined,
-                }),
-              );
-            }}
-            onExportPng={() => {
-              if (!photo || !pickguardPhoto) return Promise.resolve();
-              return runExport("png", () =>
-                exportTransparentPng({
-                  photo,
-                  template,
-                  pickguardPhoto,
-                  previewElement: previewStageRef.current,
-                  stickerTransform: renderedStickerTransform ?? stickerTransform,
-                  overlayDesign: activeDesign ?? undefined,
-                  stringOverlay: stringOverlay ?? undefined,
-                }),
-              );
-            }}
-            onExportSvg={() => {
-              if (!photo || !pickguardPhoto) return Promise.resolve();
-              return runExport("svg", () =>
-                exportSvgPackage({
-                  photo,
-                  template,
-                  pickguardPhoto,
-                  previewElement: previewStageRef.current,
-                  stickerTransform: renderedStickerTransform ?? stickerTransform,
-                  overlayDesign: activeDesign ?? undefined,
-                  stringOverlay: stringOverlay ?? undefined,
-                }),
-              );
-            }}
-          />
+    <section className="gc-studio" id="preview" aria-label="Free pickguard preview">
+      <div className="gc-studio-layout">
+        <div className="gc-studio-visual">
+          <div className="gc-stage-top">
+            <span className="gc-live"><i aria-hidden />Live preview</span>
+            {photo ? (
+              <div className="gc-mode-group" aria-label="Preview guitar">
+                <button type="button" aria-pressed={!ownView} onClick={() => patch({ mode: "sample" })}>Sample</button>
+                <button type="button" aria-pressed={ownView} onClick={() => patch({ mode: "own" })}>My guitar</button>
+              </div>
+            ) : <span>Sample guitar</span>}
+          </div>
+          {ownView && photo ? (
+            <EditorCanvas
+              design={overlayDesign ?? null}
+              photo={photo}
+              pickguardPhoto={pickguardPhoto}
+              template={template}
+              transform={stickerTransform}
+              stickerTransform={stickerTransform}
+              stringOverlay={useCustom ? stringOverlay : null}
+              onTransformChange={moveSticker}
+              onPreviewStageChange={setPreviewStage}
+              onRenderedStickerTransformChange={setRenderedStickerTransform}
+              onStickerTransformChange={moveSticker}
+              onStringOverlayChange={moveStrings}
+            />
+          ) : (
+            <div className="gc-demo-image">
+              <img width="960" height="720" fetchPriority="high"
+                src={"/images/studio/" + chosenId + ".webp"}
+                alt={"Burgundy double-cutaway guitar with a " + finish.name.toLowerCase() + " pickguard"}
+              />
+            </div>
+          )}
+          <div className="gc-stage-bottom">
+            <div aria-live="polite">
+              <strong>{finishName}</strong>
+              <span>{ownView ? "Your guitar" : "Studio sample"} · {ownView ? (useCustom ? "Custom shape" : shape === "strat" ? "Strat shape" : "Tele shape") : "Double-cutaway"}</span>
+            </div>
+            {ownView ? (
+              <button className="gc-save" type="button" disabled={!pickguardPhoto || Boolean(exporting)} onClick={() => void download("mockup")}>
+                <ArrowDownToLine size={16} aria-hidden />{exporting === "mockup" ? "Saving…" : "Save preview"}
+              </button>
+            ) : (
+              <a className="gc-save" href={"/images/studio/" + chosenId + ".webp"} download={"GuitarCanvas-" + chosenId + ".webp"}>
+                <ArrowDownToLine size={16} aria-hidden />Save preview
+              </a>
+            )}
+          </div>
+          {ownView && guardError === guardKey && !pickguardPhoto && <p role="alert">This finish could not load. Select another finish or reload the page.</p>}
+          {exportError && <p role="alert">The preview could not be saved. Please try again.</p>}
         </div>
-
-        <EditorCanvas
-          design={activeDesign}
-          photo={photo}
-          pickguardPhoto={pickguardPhoto}
-          template={template}
-          transform={transform}
-          stickerTransform={stickerTransform}
-          stringOverlay={stringOverlay}
-          onPreviewStageChange={handlePreviewStageChange}
-          onRenderedStickerTransformChange={setRenderedStickerTransform}
-          onTransformChange={setTransform}
-          onStickerTransformChange={setStickerTransform}
-          onStringOverlayChange={setStringOverlay}
-        />
-      </section>
-
-      <section className="visualizer-seo" aria-labelledby="pickguard-seo-title">
-        <div className="visualizer-seo-copy">
-          <p className="eyebrow">Custom pickguard mockups</p>
-          <h2 id="pickguard-seo-title">
-            Design a custom guitar pickguard before you cut, print, or order one
-          </h2>
-          <p>
-            GuitarCanvas works as a custom guitar pickguard designer for players
-            who want to preview artwork, material color, and rough placement on
-            a real guitar photo before making the next step.
-          </p>
+        <div className="gc-studio-options">
+          <div className="gc-finish-heading"><SlidersHorizontal size={18} aria-hidden /><h2>Pickguard finish</h2></div>
+          <div className="gc-finishes" role="group" aria-label="Pickguard finishes">
+            {finishes.map(({ id, name }) => {
+              const selected = !original && !selectedPattern && id === chosenId;
+              return (
+                <button type="button" key={id} aria-pressed={selected} className="gc-finish"
+                  onClick={() => patch(ownView ? { ownFinish: id, useOriginalArtwork: false, patternId: null } : { demoFinish: id })}>
+                  <span className="gc-swatch" style={{backgroundImage: "url(/images/studio/swatch-" + id + ".webp)"}}>
+                    {selected && <i><Check size={12} strokeWidth={3} aria-hidden /></i>}
+                  </span>
+                  <span>{name}</span>
+                </button>
+              );
+            })}
+          </div>
+          {ownView && useCustom && <label className="gc-shape-select">Artwork
+            <select value={original ? "original" : selectedPattern?.id ?? "finish"} onChange={(event) => {
+              const value = event.target.value;
+              patch({ useOriginalArtwork: value === "original", patternId: value.startsWith("local-") ? value : null });
+            }}>
+              <option value="original">Original artwork</option>
+              <option value="finish">Selected finish</option>
+              {patterns.map((pattern) => <option key={pattern.id} value={pattern.id}>{pattern.label}</option>)}
+            </select>
+          </label>}
+          {ownView && <label className="gc-shape-select">Pickguard shape
+            <select value={useCustom ? "custom" : shape} onChange={(event) => {
+              const value = event.target.value;
+              patch(value === "custom" ? { useCustomGuard: true } : { shape: value as PreviewShape, useCustomGuard: false });
+            }}>
+              <option value="strat">Strat-style</option>
+              <option value="tele">Tele-style</option>
+              {customGuard && <option value="custom">Uploaded pickguard</option>}
+            </select>
+          </label>}
+          <div className="gc-guitar-upload">
+            <UploadPanel
+              title="Try it on your guitar"
+              emptyLabel="Upload guitar photo" replaceLabel="Change guitar photo"
+              errorLabel="Choose a JPG or PNG guitar photo."
+              photo={photo} onPhotoLoaded={handleGuitar}
+            />
+            <p className="gc-help">{ownView ? "Drag the guard into place, then adjust its size and angle." : "Use a front-facing JPG or PNG. Your photo stays in this browser."}</p>
+          </div>
+          <Link className="gc-pack-link" href={"/design-pack/?" + selection}>View the $19 design pack <ArrowUpRight size={16} aria-hidden /></Link>
         </div>
-
-        <div className="seo-feature-grid">
-          <article className="seo-feature">
-            <h3>For Strat mockups</h3>
-            <p>
-              Use it as a strat pickguard designer when you want to compare
-              tortoise, pearloid, paisley, floral, or printed pickguard ideas on
-              a Strat-style guitar.
-            </p>
-          </article>
-          <article className="seo-feature">
-            <h3>For Telecaster ideas</h3>
-            <p>
-              Use it as a telecaster pickguard designer by uploading a Tele
-              photo and placing your pickguard image in the editor.
-            </p>
-          </article>
-          <article className="seo-feature">
-            <h3>Current export support</h3>
-            <p>
-              Current version exports visual mockups and print references only.
-              CNC-ready templates and exact screw-hole cutting accuracy are not
-              supported yet.
-            </p>
-          </article>
+      </div>
+      {ownView && <details className="gc-extra-tools">
+        <summary>Custom pickguard &amp; export options <ChevronDown size={16} aria-hidden /></summary>
+        <div className="gc-extra-grid">
+          <UploadPanel allowPickguardSourceMode removeBackground title="Use your own pickguard"
+            emptyLabel="Upload pickguard photo" errorLabel="Choose a JPG or PNG pickguard photo."
+            photo={customGuard} replaceLabel="Change pickguard photo" onPhotoLoaded={handleCustomGuard}
+          />
+          <ExportPanel disabled={!pickguardPhoto} exporting={exporting}
+            onExportMockup={() => download("mockup")} onExportPng={() => download("png")}
+            onExportPdf={() => download("pdf")} onExportSvg={() => download("svg")} />
         </div>
-
-        <nav className="seo-related-links" aria-label="Related pickguard pages">
-          <span>Related pickguard pages</span>
-          <Link href="/strat-pickguard-designer">Strat pickguard designer</Link>
-          <Link href="/telecaster-pickguard-designer">
-            Telecaster pickguard designer
-          </Link>
-          <Link href="/custom-guitar-pickguard-designer">
-            Custom guitar pickguard designer
-          </Link>
-          <Link href="/guitar-pickguard-visualizer">
-            Guitar pickguard visualizer
-          </Link>
-        </nav>
-      </section>
-    </main>
+      </details>}
+    </section>
   );
 }
