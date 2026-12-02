@@ -59,7 +59,6 @@ export function AiDesignStudio() {
   const sessionRef = useRef(session);
   const refInput = useRef<HTMLInputElement>(null);
   const guitarInput = useRef<HTMLInputElement>(null);
-  const resultsRef = useRef<HTMLDivElement>(null);
 
   const patch = useCallback((values: Partial<Draft>) => {
     setDraft(previous => {
@@ -237,83 +236,105 @@ export function AiDesignStudio() {
     patch({ shape, layout: normalizeAiPickupLayout(shape, draft.layout) });
     setRenderedTransform(null);
   };
+  const refreshDesigns = () => {
+    setChecking(true);
+    setError(null);
+    setPreviewAttempt(value => value + 1);
+    void refresh();
+  };
+  const expiresLabel = session ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(session.expiresAt) : "";
 
   return (
     <main className={styles.page}>
       <header className={styles.intro}>
-        <div><span className={styles.eyebrow}><Sparkles size={15} aria-hidden /> AI design studio</span><h1>Your idea.<br /><em>Your pickguard.</em></h1><p>Describe a design, explore three AI concepts, and make your favorite your own.</p></div>
-        <div className={styles.beta}><strong>Free beta</strong><span>3 concepts · 1 AI refinement</span><Link href="/design-pack/">About the $19 design pack</Link></div>
+        <h1>AI pickguard designer</h1>
+        <div className={styles.introMeta}><span className={styles.badge}>Free beta</span><Link href="/design-pack/">Design pack details</Link></div>
       </header>
 
-      <div className={styles.workspace}>
+      <div className={`${styles.workspace} ${selected ? styles.workspaceReady : ""}`}>
         <aside className={styles.brief} aria-labelledby="brief-title">
-          <h2 id="brief-title">Start with an idea</h2>
-          <p className={styles.muted}>A few colors, a motif, a mood. AI creates the artwork; you choose the direction.</p>
-          <fieldset disabled={Boolean(session) || Boolean(busy) || Boolean(uploading)} className={styles.fields}>
-            <label className={styles.label}><span className={styles.fieldHeading}>Style <small>{designStyles.length} directions</small></span><span className={styles.select}><select aria-label="Style" aria-describedby="style-description" value={draft.style} onChange={event => patch({ style: event.target.value as DesignStyle })}>{designStyleGroups.map(group => <optgroup key={group} label={group}>{designStyles.filter(style => style.group === group).map(style => <option key={style.id} value={style.id}>{style.label}</option>)}</optgroup>)}</select><ChevronDown size={16} aria-hidden /></span><small id="style-description" className={styles.fieldHelp}>{selectedStyle.description}</small></label>
-            <label className={styles.label}>Your design idea<textarea maxLength={1200} rows={5} placeholder="Deep navy and warm gold, flowing Japanese waves, clean lines with plenty of breathing room…" value={draft.prompt} onChange={event => patch({ prompt: event.target.value })} /></label>
-            {!session && <button className={styles.example} type="button" onClick={() => patch({ prompt: "Deep navy and warm gold Japanese waves, clean flowing lines, generous negative space and a subtle vintage feel.", style: "japanese" })}>Use this example</button>}
-            <div className={styles.reference}>
-              <input ref={refInput} className={styles.fileInput} type="file" accept="image/jpeg,image/png" aria-label="Upload optional artwork reference" onChange={event => { void upload(event.target.files?.[0], "reference"); event.currentTarget.value = ""; }} />
-              {draft.reference ? <div className={styles.uploaded}><img src={draft.reference.dataUrl} alt="Your artwork reference" /><span><strong>Artwork reference</strong><small>{draft.reference.name}</small></span><button type="button" aria-label="Remove artwork reference" onClick={() => patch({ reference: null })}><X size={18} /></button></div> : <button className={styles.referenceButton} type="button" onClick={() => refInput.current?.click()}><ImagePlus size={19} aria-hidden /><span>{uploading === "reference" ? "Preparing image…" : "Add an artwork reference"}<small>Optional · JPG or PNG</small></span></button>}
-            </div>
-          </fieldset>
-          <details className={styles.styleGuide}><summary>Explore all {designStyles.length} style directions <ChevronDown size={16} aria-hidden /></summary><p>Use these as a starting point. Add your own colors, motifs, or mix of styles in your idea.</p>{designStyleGroups.map(group => <div className={styles.styleGroup} key={group}><h3>{group}</h3>{designStyles.filter(style => style.group === group).map(style => <button type="button" key={style.id} aria-pressed={draft.style === style.id} disabled={Boolean(session) || Boolean(busy) || Boolean(uploading)} onClick={() => patch({ style: style.id })}><strong>{style.label}</strong><span>{style.description}</span></button>)}</div>)}</details>
-          <p className={styles.privacy}>Your description and optional reference are sent to our AI image service. Only upload reference images you have permission to use.</p>
-          {session && <p className={styles.sessionNote}>The style and idea above are saved for this session. {revisionDesign?.status === "complete" ? "Your AI refinement is saved too." : "Use the included refinement below to request an artwork change."} You can keep trying different shapes, pickup layouts and artwork placement. Your designs stay available for 24 hours.</p>}
-          <button className={styles.primary} type="button" disabled={!enabled || checking || Boolean(busy) || Boolean(uploading) || hasPending || readyCount === 3} onClick={() => void generate()}>{busy ? <LoaderCircle className={styles.spin} size={18} aria-hidden /> : <Sparkles size={18} aria-hidden />}{checking ? "Checking availability…" : busy ?? (readyCount === 3 ? "Three concepts ready" : session ? "Continue generating concepts" : "Generate 3 concepts")}</button>
-          <p className={styles.limit}>One free session per network each day, subject to daily capacity. No payment required.</p>
-          <button className={styles.textButton} type="button" disabled={checking || Boolean(busy)} onClick={() => { setChecking(true); setError(null); setPreviewAttempt(value => value + 1); void refresh(); }}><RefreshCw size={14} aria-hidden /> Refresh saved session</button>
+          <h2 id="brief-title">{session ? "Your design" : "Start with an idea"}</h2>
+          {session ? <details className={styles.savedBrief}>
+            <summary>Saved idea <ChevronDown size={16} aria-hidden /></summary>
+            <div className={styles.savedPrompt}><strong className={styles.savedStyle}>{selectedStyle.label}</strong><p>{session.prompt}</p></div>
+          </details> : <>
+            <fieldset disabled={Boolean(busy) || Boolean(uploading)} className={styles.fields}>
+              <label className={styles.label}>Your idea<textarea maxLength={1200} rows={4} placeholder="Midnight blue, gold waves, a vintage feel…" value={draft.prompt} onChange={event => patch({ prompt: event.target.value })} /></label>
+              <label className={styles.label}><span className={styles.fieldHeading}>Style <small>{designStyles.length} options</small></span><span className={styles.select}><select aria-label="Style" aria-describedby="style-description" value={draft.style} onChange={event => patch({ style: event.target.value as DesignStyle })}>{designStyleGroups.map(group => <optgroup key={group} label={group}>{designStyles.filter(style => style.group === group).map(style => <option key={style.id} value={style.id}>{style.label}</option>)}</optgroup>)}</select><ChevronDown size={16} aria-hidden /></span><small id="style-description" className={styles.fieldHelp}>{selectedStyle.description}</small></label>
+              <div className={styles.reference}>
+                <input ref={refInput} className={styles.fileInput} type="file" accept="image/jpeg,image/png" aria-label="Upload optional artwork reference" onChange={event => { void upload(event.target.files?.[0], "reference"); event.currentTarget.value = ""; }} />
+                {draft.reference ? <div className={styles.uploaded}><img src={draft.reference.dataUrl} alt="Your artwork reference" /><span><strong>Reference</strong><small>{draft.reference.name}</small></span><button type="button" aria-label="Remove artwork reference" onClick={() => patch({ reference: null })}><X size={18} /></button></div> : <button className={styles.referenceButton} type="button" onClick={() => refInput.current?.click()}><ImagePlus size={17} aria-hidden />{uploading === "reference" ? "Preparing…" : "Add reference"}<small>Optional</small></button>}
+              </div>
+            </fieldset>
+            <details className={styles.styleGuide}><summary>Style guide <ChevronDown size={16} aria-hidden /></summary>{designStyleGroups.map(group => <div className={styles.styleGroup} key={group}><h3>{group}</h3>{designStyles.filter(style => style.group === group).map(style => <button type="button" key={style.id} aria-pressed={draft.style === style.id} disabled={Boolean(busy) || Boolean(uploading)} onClick={() => patch({ style: style.id })}><strong>{style.label}</strong><span>{style.description}</span></button>)}</div>)}</details>
+          </>}
+
+          {!selected && error && <p className={styles.error} role="alert">{error}</p>}
+          {readyCount < 3 && <div className={styles.briefActions}>
+            <button className={styles.primary} type="button" disabled={!enabled || checking || Boolean(busy) || Boolean(uploading) || hasPending} onClick={() => void generate()}>{busy ? <LoaderCircle className={styles.spin} size={17} aria-hidden /> : <Sparkles size={17} aria-hidden />}{checking ? "Checking availability…" : busy ? "Generating…" : hasPending ? "Generation in progress…" : session ? "Continue generating" : "Generate 3 designs"}</button>
+            {!session && <><p className={styles.limit}>3 designs + 1 refinement. One free session per network/day, subject to capacity.</p><p className={styles.privacy}>Your brief and reference go to our AI service. Use images you have permission to use.</p></>}
+          </div>}
+
+          {selected && <>
+            <details className={styles.adjustments}><summary>Adjust artwork <ChevronDown size={16} aria-hidden /></summary><div className={styles.sliders}>{([
+              ["x", "Move horizontally", -0.5, 0.5, 0.01], ["y", "Move vertically", -0.5, 0.5, 0.01], ["scale", "Artwork size", 1, 3, 0.01], ["rotation", "Artwork rotation", -180, 180, 1],
+            ] as const).map(([key, label, min, max, step]) => <label key={key}><span>{label}<output>{key === "rotation" ? `${draft.placement[key]}°` : `${Math.round(draft.placement[key] * 100)}%`}</output></span><input type="range" aria-label={label} min={min} max={max} step={step} value={draft.placement[key]} onChange={event => patch({ placement: { ...draft.placement, [key]: Number(event.target.value) } })} /></label>)}<button className={styles.textButton} type="button" onClick={() => patch({ placement: defaultArtworkPlacement })}><RotateCcw size={14} aria-hidden /> Reset placement</button></div></details>
+            {revisionDesign?.status !== "complete" ? <details className={styles.refine}>
+              <summary>Refine with AI <small>1 included</small><ChevronDown size={16} aria-hidden /></summary>
+              <div className={styles.refineBody}><label className={styles.label}>Change {conceptName(selected.slot).toLowerCase()}<textarea rows={3} maxLength={600} placeholder="Less gold, larger waves…" value={draft.revision} disabled={Boolean(busy) || revisionDesign?.status === "pending"} onChange={event => patch({ revision: event.target.value })} /></label><button className={styles.secondary} type="button" disabled={draft.revision.trim().length < 3 || Boolean(busy) || hasPending || !enabled} onClick={() => void revise()}><Sparkles size={16} aria-hidden />{revisionDesign?.status === "failed" ? "Retry refinement" : "Refine design"}</button></div>
+            </details> : <p className={styles.sessionMeta}><Check size={14} aria-hidden /> AI refinement complete</p>}
+          </>}
+
+          <button className={`${styles.textButton} ${styles.refresh}`} type="button" disabled={checking || Boolean(busy)} onClick={refreshDesigns}><RefreshCw size={14} aria-hidden /> Refresh designs</button>
+          {session && <p className={styles.sessionMeta}>Available until <time dateTime={new Date(session.expiresAt).toISOString()}>{expiresLabel}</time></p>}
         </aside>
 
         <section className={styles.canvasArea} aria-label="Your AI concepts and preview">
-          {error && <div className={styles.error} role="alert">{error}</div>}
+          {selected && error && <p className={styles.error} role="alert">{error}</p>}
           {notice && <p className={styles.notice} role="status">{notice}</p>}
-          {!enabled && !checking && !error && <p className={styles.notice} role="status">AI generation is not available right now. Please check back soon.</p>}
+          {!enabled && !checking && !error && <p className={styles.notice} role="status">New AI designs are unavailable right now.</p>}
+          {session && <div className={`${styles.concepts} ${revisionDesign ? styles.conceptsFour : ""}`} aria-label="Design concepts">
+            {[0, 1, 2].map(slot => <ConceptCard key={slot} design={session.designs.find(design => design.slot === slot)} slot={slot} selectedId={selected?.id} shape={draft.shape} layout={draft.layout} previewAttempt={previewAttempt} active={Boolean(busy?.includes(`concept ${slot + 1}`))} onSelect={id => patch({ selectedId: id, placement: defaultArtworkPlacement })} />)}
+            {revisionDesign && <ConceptCard design={revisionDesign} slot={3} selectedId={selected?.id} shape={draft.shape} layout={draft.layout} previewAttempt={previewAttempt} active={Boolean(busy?.includes("Refining"))} onSelect={id => patch({ selectedId: id, placement: defaultArtworkPlacement })} />}
+          </div>}
 
-          <div className={styles.previewHeading}><div><h2>{selected ? conceptName(selected.slot) : "Make something that feels like you."}</h2><p>{selected ? "Explore the shape, then try it on your own guitar." : "Your concepts will appear here as each image finishes."}</p></div>{busy && <span className={styles.working} role="status"><LoaderCircle className={styles.spin} size={16} aria-hidden />{busy}</span>}</div>
+          <div className={styles.previewHeading}><h2>Preview</h2>{busy && <span className={styles.working} role="status"><LoaderCircle className={styles.spin} size={15} aria-hidden />{busy}</span>}</div>
           <div className={styles.shapeFields}>
-            <label className={styles.label}><span className={styles.fieldHeading}>Preview shape <small>{aiPickguardShapes.length} shapes</small></span><span className={styles.select}><select aria-label="Preview shape" value={draft.shape} onChange={event => chooseShape(event.target.value as PreviewShape)}>{shapeGroups.map(group => <optgroup key={group} label={group}>{aiPickguardShapes.filter(shape => shape.group === group).map(shape => <option key={shape.id} value={shape.id}>{shape.label}</option>)}</optgroup>)}</select><ChevronDown size={16} aria-hidden /></span></label>
-            <label className={styles.label}>Pickup layout<span className={styles.select}><select aria-label="Pickup layout" aria-describedby="shape-description" value={draft.layout} disabled={selectedShape.layouts.length === 1} onChange={event => { patch({ layout: normalizeAiPickupLayout(draft.shape, event.target.value) }); setRenderedTransform(null); }}>{selectedShape.layouts.map(layout => <option key={layout.id} value={layout.id}>{layout.label}</option>)}</select><ChevronDown size={16} aria-hidden /></span></label>
+            <label className={styles.label}>Shape<span className={styles.select}><select aria-label="Preview shape" value={draft.shape} onChange={event => chooseShape(event.target.value as PreviewShape)}>{shapeGroups.map(group => <optgroup key={group} label={group}>{aiPickguardShapes.filter(shape => shape.group === group).map(shape => <option key={shape.id} value={shape.id}>{shape.label}</option>)}</optgroup>)}</select><ChevronDown size={16} aria-hidden /></span></label>
+            <label className={styles.label}>Pickups<span className={styles.select}><select aria-label="Pickup layout" aria-describedby="shape-description" value={draft.layout} disabled={selectedShape.layouts.length === 1} onChange={event => { patch({ layout: normalizeAiPickupLayout(draft.shape, event.target.value) }); setRenderedTransform(null); }}>{selectedShape.layouts.map(layout => <option key={layout.id} value={layout.id}>{layout.label}</option>)}</select><ChevronDown size={16} aria-hidden /></span></label>
           </div>
-          <p id="shape-description" className={styles.shapeNote}>{selectedShape.note} Changing shape or layout uses the same artwork.</p>
-          <details className={styles.shapeGuide}><summary>Compare all {aiPickguardShapes.length} shapes <ChevronDown size={16} aria-hidden /></summary><div className={styles.shapeGallery}>{aiPickguardShapes.map(shape => <button type="button" key={shape.id} aria-pressed={draft.shape === shape.id} onClick={() => chooseShape(shape.id)}><ShapeSilhouette shape={shape.id} /><span>{shape.label}</span></button>)}</div></details>
+          <details className={styles.shapeGuide}><summary>Shape guide <ChevronDown size={16} aria-hidden /></summary><p id="shape-description" className={styles.shapeNote}>{selectedShape.note}</p><div className={styles.shapeGallery}>{aiPickguardShapes.map(shape => <button type="button" key={shape.id} aria-pressed={draft.shape === shape.id} onClick={() => chooseShape(shape.id)}><ShapeSilhouette shape={shape.id} /><span>{shape.label}</span></button>)}</div></details>
 
           <div className={styles.preview} aria-busy={Boolean(selected && !guardReady && !guardError)}>
             {selected ? <>
-              <div className={styles.previewToolbar}><div className={styles.viewTabs} aria-label="Preview view"><button type="button" aria-pressed={previewMode === "guard" || !draft.photo} onClick={() => setPreviewMode("guard")}>Pickguard</button><button type="button" aria-pressed={previewMode === "guitar" && Boolean(draft.photo)} disabled={!draft.photo} onClick={() => setPreviewMode("guitar")}>On my guitar</button></div><span>Visual preview</span></div>
-              {previewMode === "guitar" && draft.photo ? <EditorCanvas photo={draft.photo} pickguardPhoto={guardReady ? guard : null} template={unusedPatternTemplate} design={null} transform={draft.transform} stickerTransform={draft.transform} stringOverlay={null} onTransformChange={moveGuard} onStickerTransformChange={moveGuard} onStringOverlayChange={noChange} onPreviewStageChange={setStage} onRenderedStickerTransformChange={setRenderedTransform} /> : <div className={styles.guardStage}>{guard && <img src={guard.dataUrl} alt={`${conceptName(selected.slot)} on a ${selectedShape.label} pickguard`} />}{!guardReady && !guardError && <span className={styles.loading}><LoaderCircle className={styles.spin} size={20} aria-hidden />Updating preview…</span>}</div>}
-              {guardError && <p className={styles.error} role="alert">{guardError}</p>}
-            </> : <div className={styles.empty}><div className={styles.artSymbol} aria-hidden><span /><span /><span /></div><strong>A small canvas. Endless possibilities.</strong><p>Choose a style and tell us what you have in mind.<br />No design experience needed.</p><span>Three AI concepts, made for your idea</span></div>}
+              <input ref={guitarInput} className={styles.fileInput} type="file" accept="image/jpeg,image/png" aria-label="Upload your guitar photo" onChange={event => { void upload(event.target.files?.[0], "guitar"); event.currentTarget.value = ""; }} />
+              <div className={styles.previewToolbar}><div className={styles.viewTabs} aria-label="Preview view"><button type="button" aria-pressed={previewMode === "guard"} onClick={() => setPreviewMode("guard")}>Pickguard</button><button type="button" aria-pressed={previewMode === "guitar"} onClick={() => setPreviewMode("guitar")}>On my guitar</button></div>{previewMode === "guitar" && draft.photo && <button className={styles.changePhoto} type="button" disabled={Boolean(uploading)} onClick={() => guitarInput.current?.click()}><ImagePlus size={16} aria-hidden />{uploading ? "Preparing…" : "Change photo"}</button>}</div>
+              {previewMode === "guitar" ? draft.photo ? <>
+                <EditorCanvas photo={draft.photo} pickguardPhoto={guardReady ? guard : null} template={unusedPatternTemplate} design={null} transform={draft.transform} stickerTransform={draft.transform} stringOverlay={null} onTransformChange={moveGuard} onStickerTransformChange={moveGuard} onStringOverlayChange={noChange} onPreviewStageChange={setStage} onRenderedStickerTransformChange={setRenderedTransform} />
+                <p className={styles.previewFooter}>Drag the guard to position it. Your photo stays in this browser.</p>
+                {!guardReady && !guardError && <span className={styles.loading}><LoaderCircle className={styles.spin} size={18} aria-hidden />Updating preview…</span>}
+              </> : <div className={styles.photoEmpty}><ImagePlus size={32} aria-hidden /><h3>Try it on your guitar</h3><p>Shoot straight on, with your phone parallel to the guitar. No angled shots.</p><button className={styles.secondary} type="button" disabled={Boolean(uploading)} onClick={() => guitarInput.current?.click()}>{uploading ? "Preparing…" : "Upload guitar photo"}</button><small>Your photo stays in this browser.</small></div> : <div className={styles.guardStage}>{guard && <img src={guard.dataUrl} alt={`${conceptName(selected.slot)} on a ${selectedShape.label} pickguard`} />}{!guardReady && !guardError && <span className={styles.loading}><LoaderCircle className={styles.spin} size={18} aria-hidden />Updating preview…</span>}</div>}
+              {guardError && <div className={styles.error} role="alert">{guardError} <button className={styles.textButton} type="button" onClick={refreshDesigns}>Retry preview</button></div>}
+            </> : <div className={styles.empty}><ShapeSilhouette shape={draft.shape} layout={draft.layout} variant="empty" /><strong>Your canvas is ready.</strong><p>Describe your idea to create three designs.</p></div>}
           </div>
-          <p className={styles.fitNote}>Shapes and openings are visual guides. These previews are not 1:1 templates or verified cutting files.</p>
+          <p className={styles.fitNote}>Visual preview · not a 1:1 cutting template.</p>
 
-          {selected && <>
-            <details className={styles.adjustments}><summary>Adjust artwork inside the pickguard <ChevronDown size={16} aria-hidden /></summary><div className={styles.sliders}>{([
-              ["x", "Move horizontally", -0.5, 0.5, 0.01], ["y", "Move vertically", -0.5, 0.5, 0.01], ["scale", "Artwork size", 1, 3, 0.01], ["rotation", "Artwork rotation", -180, 180, 1],
-            ] as const).map(([key, label, min, max, step]) => <label key={key}><span>{label}<output>{key === "rotation" ? `${draft.placement[key]}°` : key === "scale" ? `${Math.round(draft.placement[key] * 100)}%` : `${Math.round(draft.placement[key] * 100)}%`}</output></span><input type="range" aria-label={label} min={min} max={max} step={step} value={draft.placement[key]} onChange={event => patch({ placement: { ...draft.placement, [key]: Number(event.target.value) } })} /></label>)}<button className={styles.textButton} type="button" onClick={() => patch({ placement: defaultArtworkPlacement })}><RotateCcw size={14} aria-hidden /> Reset artwork placement</button></div></details>
-            <div className={styles.guitarUpload}><input ref={guitarInput} className={styles.fileInput} type="file" accept="image/jpeg,image/png" aria-label="Upload your guitar photo" onChange={event => { void upload(event.target.files?.[0], "guitar"); event.currentTarget.value = ""; }} /><div><strong>See it on your guitar</strong><p>Shoot straight on, with the phone parallel to the guitar. No angled shots. Your guitar photo stays in this browser.</p>{draft.photo && <small>{draft.photo.name} · Drag the guard into place, then adjust its size and angle.</small>}</div><button className={styles.secondary} type="button" disabled={Boolean(uploading)} onClick={() => guitarInput.current?.click()}><ImagePlus size={17} aria-hidden />{uploading === "guitar" ? "Preparing…" : draft.photo ? "Change photo" : "Upload guitar photo"}</button></div>
-          </>}
-
-          <div className={styles.concepts} ref={resultsRef} aria-label="Design concepts">
-            {[0, 1, 2].map(slot => <ConceptCard key={slot} design={session?.designs.find(design => design.slot === slot)} slot={slot} selectedId={selected?.id} shape={draft.shape} layout={draft.layout} previewAttempt={previewAttempt} active={Boolean(busy?.includes(`concept ${slot + 1}`))} onSelect={id => { patch({ selectedId: id, placement: defaultArtworkPlacement }); }} />)}
-            {revisionDesign && <ConceptCard design={revisionDesign} slot={3} selectedId={selected?.id} shape={draft.shape} layout={draft.layout} previewAttempt={previewAttempt} active={Boolean(busy?.includes("Refining"))} onSelect={id => patch({ selectedId: id, placement: defaultArtworkPlacement })} />}
-          </div>
-
-          {selected && <section className={styles.refine} aria-labelledby="refine-title"><div><h2 id="refine-title">Make it yours</h2><p>{revisionDesign?.status === "complete" ? "Your AI refinement is ready. Compare it with the original concepts above." : "One AI refinement is included. Describe the change you want to make to your selected concept."}</p></div>{revisionDesign?.status !== "complete" && <><label className={styles.label}>What would you change?<textarea rows={2} maxLength={600} placeholder="Use less gold, make the waves larger, and simplify the background…" value={draft.revision} disabled={Boolean(busy) || revisionDesign?.status === "pending"} onChange={event => patch({ revision: event.target.value })} /></label><button className={styles.secondary} type="button" disabled={draft.revision.trim().length < 3 || Boolean(busy) || hasPending || !enabled} onClick={() => void revise()}><Sparkles size={16} aria-hidden />{revisionDesign?.status === "failed" ? "Retry refinement" : `Refine ${conceptName(selected.slot).toLowerCase()}`}</button></>}</section>}
-
-          {selected && <section className={styles.delivery} aria-labelledby="download-title"><div><h2 id="download-title">Keep your design</h2><p>Download the full-resolution artwork, a transparent pickguard preview, a design reference PDF, and {draft.photo ? "your guitar mockup" : "a read-me guide"} in one ZIP.</p><small>{draft.photo ? "Your guitar photo is added to the download locally." : "Add your guitar photo above to include an on-guitar mockup."} Downloads are included during the free beta.</small></div><button className={styles.primary} type="button" disabled={!guardReady || exporting || Boolean(uploading)} onClick={() => void download()}>{exporting ? <LoaderCircle className={styles.spin} size={17} aria-hidden /> : <Download size={17} aria-hidden />}{exporting ? "Preparing your ZIP…" : "Download design pack"}</button></section>}
+          {selected && <div className={styles.downloadBar}>
+            <div className={styles.downloadInfo}><strong>Your design pack</strong><p>Original artwork · transparent PNG · PDF{draft.photo ? " · guitar mockup" : ""}</p></div>
+            <button className={styles.primary} type="button" disabled={!guardReady || exporting || Boolean(uploading)} onClick={() => void download()}>{exporting ? <LoaderCircle className={styles.spin} size={17} aria-hidden /> : <Download size={17} aria-hidden />}{exporting ? "Preparing ZIP…" : "Download ZIP"}</button>
+          </div>}
         </section>
       </div>
-      <footer className={styles.scope}>AI-generated digital artwork. No physical pickguard or printing is included. A production shop must confirm its own template, dimensions, and print specifications before making anything.</footer>
+      <footer className={styles.scope}>AI-generated digital artwork. Printing and physical pickguards are not included.</footer>
     </main>
   );
 }
 
-function ShapeSilhouette({ shape }: { shape: PreviewShape }) {
+
+function ShapeSilhouette({ shape, layout: pickupLayout, variant = "guide" }: { shape: PreviewShape; layout?: PickupLayout; variant?: "guide" | "empty" }) {
   const spec = getAiPickguardShape(shape);
-  const layout = getAiPickupLayout(shape, spec.defaultLayout);
-  const maskId = `shape-guide-${shape}`;
+  const layout = getAiPickupLayout(shape, pickupLayout ?? spec.defaultLayout);
+  const maskId = `shape-${variant}-${shape}`;
   return <svg viewBox={`0 0 ${spec.width} ${spec.height}`} aria-hidden="true">
     <defs><mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width={spec.width} height={spec.height}>
       <path d={spec.edge} fill="white" />
@@ -336,5 +357,6 @@ function ConceptCard({ design, slot, selectedId, shape, layout, previewAttempt, 
     return () => { current = false; controller.abort(); };
   }, [previewUrl, shape, layout, previewAttempt]);
   const isReady = design?.status === "complete";
-  return <button type="button" className={`${styles.concept} ${selectedId === design?.id && isReady ? styles.selected : ""}`} disabled={!isReady} aria-pressed={isReady && selectedId === design?.id} onClick={() => design && onSelect(design.id)}><span className={styles.conceptImage}>{isReady && thumbnail ? <img src={thumbnail} alt={`${conceptName(slot)} artwork preview`} /> : active || design?.status === "pending" ? <LoaderCircle className={styles.spin} size={25} aria-hidden /> : <span className={styles.placeholderPick} aria-hidden />}</span><span className={styles.conceptTitle}><strong>{conceptName(slot)}</strong>{selectedId === design?.id && isReady && <Check size={16} aria-hidden />}</span><small>{isReady ? selectedId === design?.id ? "Selected" : "Select this design" : design?.status === "failed" ? "Could not finish · continue to retry" : active || design?.status === "pending" ? "Generating…" : "Waiting for your idea"}</small></button>;
+  const statusId = `concept-status-${slot}`;
+  return <button type="button" className={`${styles.concept} ${selectedId === design?.id && isReady ? styles.selected : ""}`} disabled={!isReady} aria-label={conceptName(slot)} aria-describedby={isReady ? undefined : statusId} aria-pressed={isReady && selectedId === design?.id} onClick={() => design && onSelect(design.id)}><span className={styles.conceptImage}>{isReady && thumbnail ? <img src={thumbnail} alt="" /> : active || design?.status === "pending" ? <LoaderCircle className={styles.spin} size={22} aria-hidden /> : <span className={styles.placeholderPick} aria-hidden />}</span><span className={styles.conceptTitle}><strong>{slot === 3 ? "Refined" : conceptName(slot)}</strong>{selectedId === design?.id && isReady && <Check size={14} aria-hidden />}</span>{!isReady && <small id={statusId}>{design?.status === "failed" ? "Retry available" : active || design?.status === "pending" ? "Generating…" : "Waiting…"}</small>}</button>;
 }
