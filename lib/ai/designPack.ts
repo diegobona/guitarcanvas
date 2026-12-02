@@ -94,7 +94,7 @@ function pdfLabel(value: string, fallback: string) {
   return /^[\x20-\x7E]*$/.test(ascii) ? ascii : fallback;
 }
 
-export async function buildDesignReferencePdf(input: PreparedDesignPack): Promise<Uint8Array> {
+export async function buildDesignReferencePdf(input: PreparedDesignPack, options: { sampleTitle?: string } = {}): Promise<Uint8Array> {
   const { jsPDF } = await import("jspdf");
   const labels = designPackLabels(input);
   const pdf = new jsPDF({ unit: "mm", format: "a4", compress: true });
@@ -133,11 +133,16 @@ export async function buildDesignReferencePdf(input: PreparedDesignPack): Promis
     pdf.text(text, 16, y, { maxWidth: 178, lineHeightFactor: 1.35 });
   }
 
-  header("Your final artwork", "AI-generated artwork. The original PNG is included separately in this pack.");
+  header("Your final artwork", options.sampleTitle
+    ? `${options.sampleTitle} / GuitarCanvas public sample illustration. The complete artwork is available as a PNG.`
+    : "AI-generated artwork. The original PNG is included separately in this pack.");
   imageInBox(input.artworkPreview ?? input.artwork, 57, 174);
   note(`Original artwork: ${input.artwork.width} x ${input.artwork.height} pixels.`, 241);
   const style = pdfLabel(labels.style, "Custom direction").slice(0, 60);
-  note(`Style: ${style}. Your full prompt${input.revision ? " and revision request are" : " is"} saved in README.txt.`, 248);
+  const styleNote = options.sampleTitle
+    ? `Style: ${style}. Sample placement is shown on page 2.`
+    : `Style: ${style}. Your full prompt${input.revision ? " and revision request are" : " is"} saved in README.txt.`;
+  note(styleNote, 248);
   note("Use the original PNG when sharing the design with a maker. This PDF is sized to the page for convenient viewing.", 260);
 
   pdf.addPage();

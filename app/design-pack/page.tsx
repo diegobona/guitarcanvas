@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, Check } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 
+import { DesignPackSamples } from "@/components/ai/DesignPackSamples";
 import { DesignPackBrief } from "./DesignPackBrief";
 import styles from "./design-pack.module.css";
 
-const description = "Turn your prompt into three AI pickguard designs, refine your favorite, and download the digital files. Planned one-time price: $19. Coming soon.";
+const description = "Preview the transparent pickguard PNG, original artwork, and printable reference PDF included in the planned $19 digital design pack.";
 
 export const metadata: Metadata = {
   title: "Custom Pickguard Design Pack",
@@ -25,12 +26,6 @@ function checkoutAddress(value?: string) {
   }
 }
 
-const deliverables = [
-  ["Three AI-generated designs", "Write a prompt or add a reference. AI creates three original compositions to compare."],
-  ["One AI refinement", "Choose a design and tell AI what to change in the artwork."],
-  ["A downloadable digital pack", "Get the standalone artwork PNG, a transparent pickguard visual, a reference PDF, and a mockup when you add your guitar photo."],
-];
-
 export default function DesignPackPage() {
   // Reserve the launch settings until payment verification can grant generation access.
   const paymentFulfillmentReady = false;
@@ -42,24 +37,15 @@ export default function DesignPackPage() {
   return (
     <main className={styles.page}>
       <Link className={styles.back} href="/#preview"><ArrowLeft size={16} aria-hidden="true" /> Free preview</Link>
-      <div className={styles.columns}>
-        <section aria-labelledby="design-pack-title" className={styles.offer}>
-          <h1 id="design-pack-title">AI pickguard<br /><em>design pack.</em></h1>
-          <p className={styles.lead}>Describe the pattern you want. AI creates the artwork; you choose your favorite.</p>
-          <div className={styles.price}><strong>$19</strong><span>USD · planned one-time price · not on sale</span></div>
-          <ul className={styles.deliverables}>
-            {deliverables.map(([title, detail]) => (
-              <li key={title}>
-                <Check size={17} strokeWidth={2.2} aria-hidden="true" />
-                <div><strong>{title}</strong><p>{detail}</p></div>
-              </li>
-            ))}
-          </ul>
-          <p className={styles.scope}>Digital files only. The PDF and pickguard visual help you review the design; they are not 1:1 cutting templates. Your chosen maker must confirm fit and printing specifications.</p>
-          <p className={styles.scope}>AI generation requires a design pack. Sales are not open yet.</p>
-        </section>
-        <DesignPackBrief checkoutUrl={checkoutUrl} email={email} />
-      </div>
+      <header className={styles.offer}>
+        <div>
+          <h1>AI pickguard <em>design pack</em></h1>
+          <p className={styles.lead}>Three AI designs, one revision of your favorite, and its digital files in a ZIP.</p>
+        </div>
+        <div className={styles.price}><strong>$19</strong><span>USD · one-time price<br />Coming soon</span></div>
+      </header>
+      <DesignPackSamples />
+      <DesignPackBrief checkoutUrl={checkoutUrl} email={email} />
     </main>
   );
 }

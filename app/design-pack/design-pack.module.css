@@ -12,7 +12,7 @@
   font-size: .9rem;
   font-weight: 650;
   gap: 8px;
-  margin-block: 4px 36px;
+  margin-block: 4px 24px;
 }
 
 .back:hover, .footnote a:hover {
@@ -20,17 +20,21 @@
   text-underline-offset: 3px;
 }
 
-.columns {
-  align-items: start;
-  display: grid;
-  gap: clamp(30px, 6vw, 90px);
-  grid-template-columns: minmax(0, 1.1fr) minmax(300px, .9fr);
+.offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  padding-bottom: 20px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid #cccfc2;
 }
 
 .offer h1 {
   color: #192923;
   font-family: Georgia, "Times New Roman", serif;
-  font-size: clamp(3rem, 5.4vw, 5rem);
+  font-size: clamp(2.25rem, 4.6vw, 3.75rem);
   font-weight: 500;
   letter-spacing: -.054em;
   line-height: .99;
@@ -42,24 +46,21 @@
   font-weight: inherit;
 }
 
-.lead, .panel p, .deliverables p, .scope {
+.lead, .panel p {
   color: #56635b;
   line-height: 1.55;
 }
 
 .lead {
-  font-size: 1.08rem;
-  margin: 20px 0;
-  max-width: 490px;
+  font-size: 1rem;
+  margin: 10px 0 0;
 }
 
 .price {
-  align-items: baseline;
-  border-bottom: 1px solid #cccfc2;
+  align-items: center;
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  padding-bottom: 18px;
 }
 
 .price strong {
@@ -68,52 +69,19 @@
   letter-spacing: -.05em;
 }
 
-.price span, .scope {
+.price span {
+  color: #56635b;
   font-size: .87rem;
+  line-height: 1.5;
 }
-
-.deliverables {
-  display: grid;
-  gap: 19px;
-  list-style: none;
-  margin: 24px 0;
-  padding: 0;
-}
-
-.deliverables li {
-  align-items: start;
-  display: grid;
-  gap: 13px;
-  grid-template-columns: 20px 1fr;
-}
-
-.deliverables svg {
-  color: #205143;
-  margin-top: 3px;
-}
-
-.deliverables strong {
-  font-size: 1rem;
-}
-
-.deliverables p {
-  font-size: .95rem;
-  margin: 3px 0 0;
-}
-
-.scope {
-  border-top: 1px solid #cccfc2;
-  margin: 0;
-  padding-top: 16px;
-}
-
-.offer > .action { margin-block: 20px; }
 
 .panel {
   background: #fffdf7;
   border: 1px solid #cdd2c6;
   border-radius: 16px;
   box-shadow: 0 6px 25px #25352a08;
+  margin: 28px auto 0;
+  max-width: 610px;
   padding: clamp(22px, 3.2vw, 36px);
 }
 
@@ -233,10 +201,7 @@
   .back {
     margin-bottom: 24px;
   }
-  .columns {
-    grid-template-columns: 1fr;
-  }
-  .offer h1 {
-    font-size: clamp(2.7rem, 10vw, 4rem);
+  .offer {
+    margin-bottom: 20px;
   }
 }
