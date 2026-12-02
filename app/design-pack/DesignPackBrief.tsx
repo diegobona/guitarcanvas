@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowUpRight, Download, Mail } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { readBriefSelection } from "@/lib/pickguard/briefSelection";
@@ -61,6 +62,21 @@ export function DesignPackBrief({ checkoutUrl, email }: Props) {
     link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     setNotice("Your brief is ready in your downloads. This copy is for your own records.");
+  }
+
+  if (!checkoutUrl && !email) {
+    return (
+      <section className={styles.panel} aria-labelledby="design-brief-title">
+        <div className={styles.form}>
+          <div>
+            <h2 id="design-brief-title">Coming soon</h2>
+            <p>Start with your prompt in the AI designer. Generation will unlock after purchasing a design pack when sales open.</p>
+          </div>
+          <Link className={styles.action} href="/ai-design/">Describe your design <ArrowUpRight size={16} aria-hidden="true" /></Link>
+          <p className={styles.footnote}>No payment is collected while sales are closed.</p>
+        </div>
+      </section>
+    );
   }
 
   return (

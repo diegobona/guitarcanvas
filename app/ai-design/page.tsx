@@ -3,7 +3,7 @@ import { AiDesignStudio } from "@/components/ai/AiDesignStudio";
 
 export const metadata: Metadata = {
   title: "AI Pickguard Designer",
-  description: "Create three AI pickguard artwork concepts, refine your favorite, and preview the design on your own guitar. Download your digital artwork and design reference.",
+  description: "Write a prompt for custom pickguard artwork. The planned $19 AI design pack includes three concepts, one refinement, and digital files. Coming soon.",
   alternates: { canonical: "/ai-design/" },
 };
 

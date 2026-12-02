@@ -23,8 +23,12 @@ export function json(data: unknown, status = 200, headers?: HeadersInit) {
   return new Response(JSON.stringify(data), { status, headers: responseHeaders });
 }
 
-export function isEnabled(env: AiEnv) {
-  return env.AI_ENABLED === "true" && Boolean(env.OPENAI_API_KEY && env.AI_SESSION_SECRET && env.AI_DB && env.AI_IMAGES);
+export const PURCHASE_REQUIRED_MESSAGE = "AI generation requires a design pack. Sales are not open yet.";
+
+function requireGenerationPurchase(): void {
+  // Fail closed until server-verified payment entitlements are implemented.
+  // AI_ENABLED, an existing trial cookie, or client-supplied paid flags cannot unlock generation.
+  throw new HttpError(402, "PURCHASE_REQUIRED", PURCHASE_REQUIRED_MESSAGE);
 }
 
 export function assertSameOrigin(request: Request) {
@@ -118,7 +122,7 @@ function artworkUrls(id: string) {
 
 async function publicSession(session: SessionRow, env: AiEnv): Promise<AiSession> {
   await env.AI_DB.prepare("UPDATE ai_designs SET status = 'failed', error = ?, updated_at = ? WHERE session_id = ? AND status = 'pending' AND updated_at < ?")
-    .bind("This request was interrupted. You can retry it once.", Date.now(), session.id, Date.now() - STALE_MS).run();
+    .bind("This request was interrupted. Your completed designs remain available.", Date.now(), session.id, Date.now() - STALE_MS).run();
   const rows = await env.AI_DB.prepare("SELECT * FROM ai_designs WHERE session_id = ? ORDER BY slot").bind(session.id).all<DesignRow>();
   const revision = rows.results.find((row) => row.slot === 3);
   return { id: session.id, prompt: session.prompt, style: session.style, designs: rows.results.map(publicDesign), expiresAt: session.expires_at,
@@ -126,13 +130,13 @@ async function publicSession(session: SessionRow, env: AiEnv): Promise<AiSession
 }
 
 export async function getSession(request: Request, env: AiEnv) {
-  if (!env.AI_DB || !env.AI_IMAGES) return json({ enabled: false, session: null, message: "AI design is not available right now. The free finish preview is still open." });
+  if (!env.AI_DB || !env.AI_IMAGES) return json({ enabled: false, session: null, message: PURCHASE_REQUIRED_MESSAGE });
   const session = await currentSession(request, env);
-  return json({ enabled: isEnabled(env), session: session ? await publicSession(session, env) : null,
-    ...(!isEnabled(env) ? { message: "New AI generation is paused. You can still download your completed designs." } : {}) });
+  return json({ enabled: false, session: session ? await publicSession(session, env) : null, message: PURCHASE_REQUIRED_MESSAGE });
 }
 
 export async function createSession(request: Request, env: AiEnv) {
+  requireGenerationPurchase();
   const existing = await currentSession(request, env);
   if (existing) return json({ enabled: true, session: await publicSession(existing, env) });
   const input = await readJson(request);
@@ -159,6 +163,7 @@ export async function createSession(request: Request, env: AiEnv) {
 }
 
 export async function generate(request: Request, env: AiEnv, revision: boolean) {
+  requireGenerationPurchase();
   const session = await currentSession(request, env);
   if (!session) throw new HttpError(401, "SESSION", "Start or restore your AI design session first.");
   const input = await readJson(request);
