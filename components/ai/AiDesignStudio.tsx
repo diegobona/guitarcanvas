@@ -220,22 +220,21 @@ export function AiDesignStudio() {
               onChange={chooseShape}
               renderIcon={shape => <ShapeSilhouette shape={shape} layout={draft.layout} />}
             />
-            <label className={styles.label}>Pickups
-              <span className={styles.select}>
-                <select
-                  aria-label="Pickup layout"
-                  value={draft.layout}
-                  disabled={selectedShape.layouts.length === 1}
-                  onChange={event => {
-                    patch({ layout: normalizeAiPickupLayout(draft.shape, event.target.value) });
-                    setRenderedTransform(null);
-                  }}
-                >
-                  {selectedShape.layouts.map(layout => <option key={layout.id} value={layout.id}>{layout.label}</option>)}
-                </select>
-                <ChevronDown size={16} aria-hidden />
-              </span>
-            </label>
+            <StudioPicker<PickupLayout>
+              key={draft.shape}
+              label="Pickup layout"
+              variant="pickup"
+              options={selectedShape.layouts}
+              value={draft.layout}
+              disabled={Boolean(uploading)}
+              onChange={layout => {
+                if (layout !== draft.layout) {
+                  patch({ layout });
+                  setRenderedTransform(null);
+                }
+              }}
+              renderIcon={layout => <ShapeSilhouette shape={draft.shape} layout={layout} highlightOpenings />}
+            />
             <div className={styles.reference}>
               <input ref={refInput} className={styles.fileInput} type="file" accept="image/jpeg,image/png" aria-label="Upload optional artwork reference" onChange={event => { void upload(event.target.files?.[0], "reference"); event.currentTarget.value = ""; }} />
               {draft.reference ? <div className={styles.uploaded}><img src={draft.reference.dataUrl} alt="Your artwork reference" /><span><strong>Reference</strong><small>{draft.reference.name}</small></span><button type="button" aria-label="Remove artwork reference" onClick={() => patch({ reference: null })}><X size={18} /></button></div> : <button className={styles.referenceButton} type="button" onClick={() => refInput.current?.click()}><ImagePlus size={17} aria-hidden />{uploading === "reference" ? "Preparing…" : "Add reference"}<small>Optional</small></button>}
@@ -323,17 +322,35 @@ export function AiDesignStudio() {
 }
 
 
-function ShapeSilhouette({ shape, layout }: { shape: PreviewShape; layout: PickupLayout }) {
+function ShapeSilhouette({ shape, layout, highlightOpenings = false }: {
+  shape: PreviewShape;
+  layout: PickupLayout;
+  highlightOpenings?: boolean;
+}) {
   const spec = getAiPickguardShape(shape);
   const pickup = getAiPickupLayout(shape, layout);
   const maskId = useId();
-  return <svg viewBox={`0 0 ${spec.width} ${spec.height}`} aria-hidden="true">
-    <defs><mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width={spec.width} height={spec.height}>
-      <path d={spec.edge} fill="white" />
-      {pickup.openings.map(([x, y, width, height, rotation = 0, radius = Math.min(12, height / 2)], index) => <rect key={index} x={x} y={y} width={width} height={height} rx={radius} fill="black" transform={`rotate(${rotation} ${x + width / 2} ${y + height / 2})`} />)}
-      {spec.controls.map(([x, y, radius], index) => <circle key={`control-${index}`} cx={x} cy={y} r={radius} fill="black" />)}
-      {spec.screws.map(([x, y], index) => <circle key={`screw-${index}`} cx={x} cy={y} r={2.25} fill="black" />)}
-    </mask></defs>
-    <rect width={spec.width} height={spec.height} fill="currentColor" mask={`url(#${maskId})`} />
-  </svg>;
+  const cutoutsId = `${maskId}-cutouts`;
+  return (
+    <svg viewBox={`0 0 ${spec.width} ${spec.height}`} aria-hidden="true">
+      <defs>
+        <g id={cutoutsId}>
+          {pickup.openings.map(([x, y, width, height, rotation = 0, radius = Math.min(12, height / 2)], index) => (
+            <rect key={index} x={x} y={y} width={width} height={height} rx={radius}
+              transform={`rotate(${rotation} ${x + width / 2} ${y + height / 2})`} />
+          ))}
+        </g>
+        <mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width={spec.width} height={spec.height}>
+          <path d={spec.edge} fill="white" />
+          <use href={`#${cutoutsId}`} fill="black" />
+          {spec.controls.map(([x, y, radius], index) => <circle key={`control-${index}`} cx={x} cy={y} r={radius} fill="black" />)}
+          {spec.screws.map(([x, y], index) => <circle key={`screw-${index}`} cx={x} cy={y} r={2.25} fill="black" />)}
+        </mask>
+      </defs>
+      <g mask={`url(#${maskId})`}>
+        <rect width={spec.width} height={spec.height} fill="currentColor" />
+        {highlightOpenings && <use href={`#${cutoutsId}`} fill="none" stroke="#f3c472" strokeWidth={8} />}
+      </g>
+    </svg>
+  );
 }

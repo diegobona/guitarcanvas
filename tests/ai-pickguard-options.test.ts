@@ -32,6 +32,14 @@ describe("AI pickguard configuration", () => {
     }
   });
 
+  it("gives each layout in a shape its own readable opening description", () => {
+    for (const shape of aiPickguardShapes) {
+      const descriptions = shape.layouts.map(layout => layout.description.trim());
+      assert.ok(descriptions.every(Boolean), shape.id);
+      assert.equal(new Set(descriptions).size, shape.layouts.length, shape.id);
+    }
+  });
+
   it("keeps Tele bridge pickups outside the guard across all neck-route variants", () => {
     for (const id of ["tele", "tele-custom", "tele-thinline-69"] as const) {
       for (const layout of getAiPickguardShape(id).layouts) {

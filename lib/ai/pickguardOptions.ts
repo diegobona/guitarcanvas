@@ -5,6 +5,7 @@ import { previewOutlines } from "../pickguard/previewMaterials";
  * The new paths are deliberately simplified, independently drawn silhouettes.
  */
 export type PickupOpening = readonly [x: number, y: number, width: number, height: number, rotation?: number, radius?: number];
+type PickupOption<Id extends string> = { id: Id; label: string; description: string; openings: readonly PickupOpening[] };
 type ShapeDefinition = {
   id: string;
   label: string;
@@ -16,7 +17,17 @@ type ShapeDefinition = {
   controls: readonly (readonly number[])[];
   screws: readonly (readonly number[])[];
   defaultLayout: string;
-  layouts: readonly { id: string; label: string; openings: readonly PickupOpening[] }[];
+  layouts: readonly PickupOption<string>[];
+};
+
+const sharedLayoutDescriptions = {
+  twoHumbuckers: "Two broad rectangular holes, one by the neck and one by the bridge.",
+  twoSoapbars: "Two long, low rectangles for soapbar pickups, one at the neck and one at the bridge.",
+  twoWideRange: "Two oversized rectangular holes for Wide Range pickups at the neck and bridge.",
+  teleSingle: "One slim, rounded neck slot. The bridge pickup sits outside this guard.",
+  neckHumbucker: "One deep rectangular neck opening for a standard humbucker.",
+  neckSoapbar: "One long, low rectangle at the neck for the bar-shaped P90 cover.",
+  sideGuard: "The pickups sit in notches along the edge. The artwork between them stays solid.",
 };
 
 export const aiPickguardShapes = [
@@ -26,12 +37,36 @@ export const aiPickguardShapes = [
     note: "Choose a classic or custom route. H = humbucker, S = single-coil; abbreviations run bridge to neck.",
     defaultLayout: "sss",
     layouts: [
-      { id: "sss", label: "SSS · three single-coils", openings: [[63, 139, 128, 29], [67, 243, 128, 29], [70, 319, 128, 42]] },
-      { id: "hss", label: "HSS · humbucker at bridge", openings: [[63, 139, 128, 29], [67, 243, 128, 29], [66, 309, 136, 60]] },
-      { id: "hsh", label: "HSH · humbuckers + middle single-coil", openings: [[60, 128, 136, 60], [67, 243, 128, 29], [66, 309, 136, 60]] },
-      { id: "hh", label: "HH · two humbuckers", openings: [[60, 128, 136, 60], [66, 309, 136, 60]] },
-      { id: "bridge-h", label: "H · bridge humbucker only", openings: [[66, 309, 136, 60]] },
-      { id: "p90-p90", label: "Two P90 soapbars · custom route", openings: [[54, 138, 148, 40, 0, 3], [60, 319, 148, 40, 0, 3]] },
+      {
+        id: "sss", label: "SSS · three single-coils",
+        description: "Three slim slots in a row for the neck, middle and bridge pickups.",
+        openings: [[63, 139, 128, 29], [67, 243, 128, 29], [70, 319, 128, 42]],
+      },
+      {
+        id: "hss", label: "HSS · humbucker at bridge",
+        description: "Two slim slots at the neck and middle, with a wider rectangle at the bridge.",
+        openings: [[63, 139, 128, 29], [67, 243, 128, 29], [66, 309, 136, 60]],
+      },
+      {
+        id: "hsh", label: "HSH · humbuckers + middle single-coil",
+        description: "A slim middle slot sits between larger humbucker holes at the neck and bridge.",
+        openings: [[60, 128, 136, 60], [67, 243, 128, 29], [66, 309, 136, 60]],
+      },
+      {
+        id: "hh", label: "HH · two humbuckers",
+        description: sharedLayoutDescriptions.twoHumbuckers,
+        openings: [[60, 128, 136, 60], [66, 309, 136, 60]],
+      },
+      {
+        id: "bridge-h", label: "H · bridge humbucker only",
+        description: "One broad opening near the bridge. The neck and middle areas stay solid.",
+        openings: [[66, 309, 136, 60]],
+      },
+      {
+        id: "p90-p90", label: "Two P90 soapbars · custom route",
+        description: sharedLayoutDescriptions.twoSoapbars,
+        openings: [[54, 138, 148, 40, 0, 3], [60, 319, 148, 40, 0, 3]],
+      },
     ],
   },
   {
@@ -40,12 +75,36 @@ export const aiPickguardShapes = [
     note: "These choices change the neck opening. The bridge pickup sits outside this guard; Esquire leaves the neck area uncut.",
     defaultLayout: "tele",
     layouts: [
-      { id: "tele", label: "Tele single-coil · neck opening", openings: [[101, 139, 119, 31]] },
-      { id: "neck-hb", label: "Neck humbucker · custom route", openings: [[89, 125, 143, 60, 0, 5]] },
-      { id: "neck-mini-hb", label: "Neck mini-humbucker · custom route", openings: [[106, 131, 109, 48, 0, 4]] },
-      { id: "neck-p90", label: "Neck P90 soapbar · custom route", openings: [[86, 133, 149, 43, 0, 3]] },
-      { id: "neck-filtertron", label: "Neck Filter'Tron-style · custom route", openings: [[103, 128, 115, 55, 0, 6]] },
-      { id: "esquire", label: "Esquire-style · no neck opening", openings: [] },
+      {
+        id: "tele", label: "Tele single-coil · neck opening",
+        description: sharedLayoutDescriptions.teleSingle,
+        openings: [[101, 139, 119, 31]],
+      },
+      {
+        id: "neck-hb", label: "Neck humbucker · custom route",
+        description: sharedLayoutDescriptions.neckHumbucker,
+        openings: [[89, 125, 143, 60, 0, 5]],
+      },
+      {
+        id: "neck-mini-hb", label: "Neck mini-humbucker · custom route",
+        description: "One compact rectangular neck opening for a mini-humbucker.",
+        openings: [[106, 131, 109, 48, 0, 4]],
+      },
+      {
+        id: "neck-p90", label: "Neck P90 soapbar · custom route",
+        description: sharedLayoutDescriptions.neckSoapbar,
+        openings: [[86, 133, 149, 43, 0, 3]],
+      },
+      {
+        id: "neck-filtertron", label: "Neck Filter'Tron-style · custom route",
+        description: "One rounded rectangular hole at the neck for a Filter'Tron-style pickup.",
+        openings: [[103, 128, 115, 55, 0, 6]],
+      },
+      {
+        id: "esquire", label: "Esquire-style · no neck opening",
+        description: "The neck area stays solid. The only pickup sits in the bridge plate outside the guard.",
+        openings: [],
+      },
     ],
   },
   {
@@ -57,9 +116,21 @@ export const aiPickguardShapes = [
     screws: [[65, 71], [23, 242], [42, 337], [240, 392], [337, 458], [375, 401], [333, 260], [348, 169], [310, 47]],
     defaultLayout: "neck-wide-range",
     layouts: [
-      { id: "neck-wide-range", label: "Wide Range humbucker · neck", openings: [[76, 150, 159, 72, 0, 5]] },
-      { id: "neck-hb", label: "Standard humbucker · neck", openings: [[88, 157, 135, 58, 0, 5]] },
-      { id: "neck-p90", label: "Neck P90 soapbar · custom route", openings: [[81, 166, 149, 41, 0, 3]] },
+      {
+        id: "neck-wide-range", label: "Wide Range humbucker · neck",
+        description: "One oversized rectangular neck opening for the larger Wide Range humbucker.",
+        openings: [[76, 150, 159, 72, 0, 5]],
+      },
+      {
+        id: "neck-hb", label: "Standard humbucker · neck",
+        description: sharedLayoutDescriptions.neckHumbucker,
+        openings: [[88, 157, 135, 58, 0, 5]],
+      },
+      {
+        id: "neck-p90", label: "Neck P90 soapbar · custom route",
+        description: sharedLayoutDescriptions.neckSoapbar,
+        openings: [[81, 166, 149, 41, 0, 3]],
+      },
     ],
   },
   {
@@ -71,9 +142,21 @@ export const aiPickguardShapes = [
     screws: [[63, 72], [23, 247], [45, 373], [236, 409], [340, 467], [377, 409], [333, 267], [346, 176], [312, 46]],
     defaultLayout: "wide-range-hh",
     layouts: [
-      { id: "wide-range-hh", label: "Two Wide Range humbuckers", openings: [[76, 147, 159, 72, 0, 5], [76, 284, 159, 72, 0, 5]] },
-      { id: "hh", label: "HH · two standard humbuckers", openings: [[88, 154, 135, 58, 0, 5], [88, 291, 135, 58, 0, 5]] },
-      { id: "p90-p90", label: "Two P90 soapbars · custom route", openings: [[81, 163, 149, 41, 0, 3], [81, 300, 149, 41, 0, 3]] },
+      {
+        id: "wide-range-hh", label: "Two Wide Range humbuckers",
+        description: sharedLayoutDescriptions.twoWideRange,
+        openings: [[76, 147, 159, 72, 0, 5], [76, 284, 159, 72, 0, 5]],
+      },
+      {
+        id: "hh", label: "HH · two standard humbuckers",
+        description: sharedLayoutDescriptions.twoHumbuckers,
+        openings: [[88, 154, 135, 58, 0, 5], [88, 291, 135, 58, 0, 5]],
+      },
+      {
+        id: "p90-p90", label: "Two P90 soapbars · custom route",
+        description: sharedLayoutDescriptions.twoSoapbars,
+        openings: [[81, 163, 149, 41, 0, 3], [81, 300, 149, 41, 0, 3]],
+      },
     ],
   },
   {
@@ -85,9 +168,21 @@ export const aiPickguardShapes = [
     screws: [[78, 78], [50, 139], [84, 205], [235, 302], [288, 391], [343, 382], [304, 242], [319, 126], [301, 42]],
     defaultLayout: "tele",
     layouts: [
-      { id: "tele", label: "Tele single-coil · neck opening", openings: [[101, 139, 119, 31]] },
-      { id: "neck-hb", label: "Neck humbucker · custom route", openings: [[89, 125, 143, 60, 0, 5]] },
-      { id: "neck-p90", label: "Neck P90 soapbar · custom route", openings: [[86, 133, 149, 43, 0, 3]] },
+      {
+        id: "tele", label: "Tele single-coil · neck opening",
+        description: sharedLayoutDescriptions.teleSingle,
+        openings: [[101, 139, 119, 31]],
+      },
+      {
+        id: "neck-hb", label: "Neck humbucker · custom route",
+        description: sharedLayoutDescriptions.neckHumbucker,
+        openings: [[89, 125, 143, 60, 0, 5]],
+      },
+      {
+        id: "neck-p90", label: "Neck P90 soapbar · custom route",
+        description: sharedLayoutDescriptions.neckSoapbar,
+        openings: [[86, 133, 149, 43, 0, 3]],
+      },
     ],
   },
   {
@@ -99,9 +194,21 @@ export const aiPickguardShapes = [
     screws: [[67, 78], [39, 145], [42, 304], [71, 344], [241, 391], [309, 438], [369, 401], [320, 280], [333, 138], [310, 43]],
     defaultLayout: "wide-range-hh",
     layouts: [
-      { id: "wide-range-hh", label: "Two Wide Range humbuckers", openings: [[76, 140, 159, 72, 0, 5], [76, 279, 159, 72, 0, 5]] },
-      { id: "hh", label: "HH · two standard humbuckers", openings: [[88, 147, 135, 58, 0, 5], [88, 286, 135, 58, 0, 5]] },
-      { id: "p90-p90", label: "Two P90 soapbars · custom route", openings: [[81, 156, 149, 41, 0, 3], [81, 295, 149, 41, 0, 3]] },
+      {
+        id: "wide-range-hh", label: "Two Wide Range humbuckers",
+        description: sharedLayoutDescriptions.twoWideRange,
+        openings: [[76, 140, 159, 72, 0, 5], [76, 279, 159, 72, 0, 5]],
+      },
+      {
+        id: "hh", label: "HH · two standard humbuckers",
+        description: sharedLayoutDescriptions.twoHumbuckers,
+        openings: [[88, 147, 135, 58, 0, 5], [88, 286, 135, 58, 0, 5]],
+      },
+      {
+        id: "p90-p90", label: "Two P90 soapbars · custom route",
+        description: sharedLayoutDescriptions.twoSoapbars,
+        openings: [[81, 156, 149, 41, 0, 3], [81, 295, 149, 41, 0, 3]],
+      },
     ],
   },
   {
@@ -113,10 +220,26 @@ export const aiPickguardShapes = [
     screws: [[40, 78], [22, 279], [30, 381], [70, 419], [251, 430], [349, 485], [412, 459], [363, 315], [377, 171], [327, 38], [200, 131]],
     defaultLayout: "jm-jm",
     layouts: [
-      { id: "jm-jm", label: "Two Jazzmaster wide-coil pickups", openings: [[65, 163, 172, 72, 0, 5], [65, 297, 172, 72, 0, 5]] },
-      { id: "hh", label: "HH · two humbuckers", openings: [[84, 170, 135, 58, 0, 5], [84, 304, 135, 58, 0, 5]] },
-      { id: "p90-p90", label: "Two P90 soapbars · custom route", openings: [[76, 180, 150, 41, 0, 3], [76, 314, 150, 41, 0, 3]] },
-      { id: "ss", label: "Two Jaguar-style single-coils · custom", openings: [[91, 185, 121, 31], [91, 319, 121, 31]] },
+      {
+        id: "jm-jm", label: "Two Jazzmaster wide-coil pickups",
+        description: "Two extra-wide rectangular holes for Jazzmaster pickups at the neck and bridge.",
+        openings: [[65, 163, 172, 72, 0, 5], [65, 297, 172, 72, 0, 5]],
+      },
+      {
+        id: "hh", label: "HH · two humbuckers",
+        description: sharedLayoutDescriptions.twoHumbuckers,
+        openings: [[84, 170, 135, 58, 0, 5], [84, 304, 135, 58, 0, 5]],
+      },
+      {
+        id: "p90-p90", label: "Two P90 soapbars · custom route",
+        description: sharedLayoutDescriptions.twoSoapbars,
+        openings: [[76, 180, 150, 41, 0, 3], [76, 314, 150, 41, 0, 3]],
+      },
+      {
+        id: "ss", label: "Two Jaguar-style single-coils · custom",
+        description: "Two slim, rounded slots, one at the neck and one near the bridge.",
+        openings: [[91, 185, 121, 31], [91, 319, 121, 31]],
+      },
     ],
   },
   {
@@ -128,8 +251,16 @@ export const aiPickguardShapes = [
     screws: [[41, 78], [24, 276], [35, 354], [70, 383], [248, 397], [322, 446], [369, 365], [331, 263], [348, 144], [320, 48], [202, 127]],
     defaultLayout: "ss",
     layouts: [
-      { id: "ss", label: "SS · two Jaguar single-coils", openings: [[82, 163, 124, 32], [82, 293, 124, 32]] },
-      { id: "hh", label: "HH · two humbuckers", openings: [[77, 150, 135, 58, 0, 5], [77, 280, 135, 58, 0, 5]] },
+      {
+        id: "ss", label: "SS · two Jaguar single-coils",
+        description: "Two slim, rounded slots, one at the neck and one near the bridge.",
+        openings: [[82, 163, 124, 32], [82, 293, 124, 32]],
+      },
+      {
+        id: "hh", label: "HH · two humbuckers",
+        description: sharedLayoutDescriptions.twoHumbuckers,
+        openings: [[77, 150, 135, 58, 0, 5], [77, 280, 135, 58, 0, 5]],
+      },
     ],
   },
   {
@@ -141,9 +272,21 @@ export const aiPickguardShapes = [
     screws: [[42, 81], [27, 282], [39, 354], [75, 377], [244, 391], [280, 414], [343, 344], [311, 239], [312, 127], [289, 46]],
     defaultLayout: "ss",
     layouts: [
-      { id: "ss", label: "SS · two single-coils", openings: [[70, 158, 126, 30, -10], [70, 282, 126, 30, -10]] },
-      { id: "hs", label: "HS · bridge humbucker + neck single-coil", openings: [[70, 158, 126, 30, -10], [65, 270, 136, 57, 0, 5]] },
-      { id: "hh", label: "HH · two humbuckers", openings: [[65, 145, 136, 57, 0, 5], [65, 270, 136, 57, 0, 5]] },
+      {
+        id: "ss", label: "SS · two single-coils",
+        description: "Two slim, angled single-coil slots, one at the neck and one at the bridge.",
+        openings: [[70, 158, 126, 30, -10], [70, 282, 126, 30, -10]],
+      },
+      {
+        id: "hs", label: "HS · bridge humbucker + neck single-coil",
+        description: "A slanted neck slot for a single-coil and a wider, straight opening at the bridge.",
+        openings: [[70, 158, 126, 30, -10], [65, 270, 136, 57, 0, 5]],
+      },
+      {
+        id: "hh", label: "HH · two humbuckers",
+        description: sharedLayoutDescriptions.twoHumbuckers,
+        openings: [[65, 145, 136, 57, 0, 5], [65, 270, 136, 57, 0, 5]],
+      },
     ],
   },
   {
@@ -155,8 +298,16 @@ export const aiPickguardShapes = [
     screws: [[35, 47], [62, 166], [42, 288], [91, 376], [158, 413], [305, 412], [378, 330], [357, 223], [353, 121], [387, 57]],
     defaultLayout: "hh",
     layouts: [
-      { id: "hh", label: "HH · two humbuckers", openings: [[132, 145, 145, 62, 0, 5], [132, 282, 145, 62, 0, 5]] },
-      { id: "p90-p90", label: "Two P90 soapbars · custom route", openings: [[127, 156, 155, 42, 0, 3], [127, 292, 155, 42, 0, 3]] },
+      {
+        id: "hh", label: "HH · two humbuckers",
+        description: sharedLayoutDescriptions.twoHumbuckers,
+        openings: [[132, 145, 145, 62, 0, 5], [132, 282, 145, 62, 0, 5]],
+      },
+      {
+        id: "p90-p90", label: "Two P90 soapbars · custom route",
+        description: sharedLayoutDescriptions.twoSoapbars,
+        openings: [[127, 156, 155, 42, 0, 3], [127, 292, 155, 42, 0, 3]],
+      },
     ],
   },
   {
@@ -166,7 +317,13 @@ export const aiPickguardShapes = [
     edge: "M38 38 L75 38 L75 112 L29 112 L29 200 L77 200 L77 277 L30 277 L30 323 Q48 339 67 369 L83 395 Q92 408 105 393 C138 359 161 335 191 314 Q225 291 235 258 C247 222 229 198 204 178 Q173 153 164 129 C152 96 166 55 175 23 Q178 9 168 16 C144 45 122 57 100 54 L92 26 Q89 17 80 18 L45 23 Q35 24 38 38 Z",
     controls: [], screws: [[92, 42], [145, 75], [186, 178], [222, 248], [174, 311], [94, 378], [43, 320]],
     defaultLayout: "side-guard",
-    layouts: [{ id: "side-guard", label: "Side guard · pickups beside the edge", openings: [] }],
+    layouts: [
+      {
+        id: "side-guard", label: "Side guard · pickups beside the edge",
+        description: sharedLayoutDescriptions.sideGuard,
+        openings: [],
+      },
+    ],
   },
   {
     id: "les-paul", label: "Les Paul-style", group: "Les Paul & ES",
@@ -175,7 +332,13 @@ export const aiPickguardShapes = [
     edge: "M31 18 L81 18 L81 93 L27 93 L27 188 L83 188 L83 259 L29 259 L29 300 Q30 312 43 319 L119 356 Q130 362 141 351 L228 244 Q244 225 228 210 L128 112 Q107 92 101 71 L90 25 Q88 13 75 13 L39 13 Q31 13 31 18 Z",
     controls: [], screws: [[93, 106], [133, 330]],
     defaultLayout: "side-guard",
-    layouts: [{ id: "side-guard", label: "Side guard · pickups beside the edge", openings: [] }],
+    layouts: [
+      {
+        id: "side-guard", label: "Side guard · pickups beside the edge",
+        description: sharedLayoutDescriptions.sideGuard,
+        openings: [],
+      },
+    ],
   },
   {
     id: "es-335", label: "ES-335-style", group: "Les Paul & ES",
@@ -184,7 +347,13 @@ export const aiPickguardShapes = [
     edge: "M36 17 L81 17 L81 91 L31 91 L31 185 L84 185 L84 262 L32 262 L33 318 Q36 360 79 395 Q94 407 109 394 C137 365 151 326 181 297 Q218 262 239 235 C253 216 237 204 219 201 C179 193 153 174 133 149 C111 120 105 86 98 49 L93 25 Q91 13 79 13 L43 13 Q35 13 36 17 Z",
     controls: [], screws: [[97, 111], [95, 373]],
     defaultLayout: "side-guard",
-    layouts: [{ id: "side-guard", label: "Side guard · pickups beside the edge", openings: [] }],
+    layouts: [
+      {
+        id: "side-guard", label: "Side guard · pickups beside the edge",
+        description: sharedLayoutDescriptions.sideGuard,
+        openings: [],
+      },
+    ],
   },
   {
     id: "p-bass", label: "Precision Bass-style", group: "Bass",
@@ -195,8 +364,16 @@ export const aiPickguardShapes = [
     screws: [[38, 79], [23, 281], [32, 391], [77, 419], [251, 410], [351, 476], [408, 450], [349, 304], [359, 168], [317, 39], [202, 125]],
     defaultLayout: "split-p",
     layouts: [
-      { id: "split-p", label: "P · split-coil opening", openings: [[67, 228, 82, 43, 0, 4], [145, 260, 82, 43, 0, 4]] },
-      { id: "reverse-p", label: "Reverse P · custom split-coil route", openings: [[67, 260, 82, 43, 0, 4], [145, 228, 82, 43, 0, 4]] },
+      {
+        id: "split-p", label: "P · split-coil opening",
+        description: "The two halves form a step, with the left half closer to the neck in this view.",
+        openings: [[67, 228, 82, 43, 0, 4], [145, 260, 82, 43, 0, 4]],
+      },
+      {
+        id: "reverse-p", label: "Reverse P · custom split-coil route",
+        description: "The two halves form a reversed step, with the right half closer to the neck in this view.",
+        openings: [[67, 260, 82, 43, 0, 4], [145, 228, 82, 43, 0, 4]],
+      },
     ],
   },
   {
@@ -207,13 +384,19 @@ export const aiPickguardShapes = [
     controls: [],
     screws: [[40, 75], [24, 279], [38, 364], [72, 389], [265, 363], [291, 386], [365, 318], [333, 246], [349, 151], [311, 42], [197, 122]],
     defaultLayout: "j-neck",
-    layouts: [{ id: "j-neck", label: "J · neck opening (bridge outside guard)", openings: [[67, 244, 169, 31, 0, 8]] }],
+    layouts: [
+      {
+        id: "j-neck", label: "J · neck opening (bridge outside guard)",
+        description: "One long, narrow J pickup slot by the neck. The bridge pickup sits outside the guard.",
+        openings: [[67, 244, 169, 31, 0, 8]],
+      },
+    ],
   },
 ] as const satisfies readonly ShapeDefinition[];
 
 export type AiPreviewShape = (typeof aiPickguardShapes)[number]["id"];
 export type AiPickupLayout = (typeof aiPickguardShapes)[number]["layouts"][number]["id"];
-export type AiPickupOption = { id: AiPickupLayout; label: string; openings: readonly PickupOpening[] };
+export type AiPickupOption = PickupOption<AiPickupLayout>;
 export type AiPickguardShape = Omit<ShapeDefinition, "id" | "defaultLayout" | "layouts"> & {
   id: AiPreviewShape;
   defaultLayout: AiPickupLayout;

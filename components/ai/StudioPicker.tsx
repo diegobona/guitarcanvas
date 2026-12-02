@@ -13,7 +13,7 @@ type PickerOption<Id extends string> = {
 
 type PickerProps<Id extends string> = {
   label: string;
-  variant: "style" | "shape";
+  variant: "style" | "shape" | "pickup";
   options: readonly PickerOption<Id>[];
   value: Id;
   onChange: (id: Id) => void;
@@ -34,7 +34,7 @@ export function StudioPicker<Id extends string>({
   const [hideTip, setHideTip] = useState(false);
   const selected = options.find(option => option.id === value) ?? options[0];
   const open = activeId !== null && !disabled;
-  const showTip = variant === "style" && selected?.description && !open && !hideTip;
+  const showTip = selected?.description && !open && !hideTip;
   const groups = new Map<string, PickerOption<Id>[]>();
   for (const option of options) {
     const name = option.group ?? "";
@@ -112,7 +112,7 @@ export function StudioPicker<Id extends string>({
       case "ArrowLeft":
       case "ArrowRight": {
         const horizontal = event.key === "ArrowRight" || event.key === "ArrowLeft";
-        if (horizontal && (!open || variant !== "shape")) return;
+        if (horizontal && (!open || variant === "style")) return;
         event.preventDefault();
         const step = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : -1;
         const next = open ? Math.max(0, Math.min(ordered.length - 1, index + step)) : index;
