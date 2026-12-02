@@ -25,9 +25,19 @@ Tracked `wrangler.jsonc` owns the Pages bindings and public runtime variables. P
 
 Server secrets: `OPENAI_API_KEY` (the approved shared image gateway key) and `AI_SESSION_SECRET` (random high-entropy value). Set through `wrangler pages secret put` or `pages secret bulk` using stdin. Never use `NEXT_PUBLIC_` for either secret. Local secrets go in ignored `.dev.vars`; see `.dev.vars.example`.
 
-`DESIGN_PACK_ORDERS_OPEN=false` remains the default. The $19 page describes the planned package and points to the free AI beta.
+`DESIGN_PACK_ORDERS_OPEN=false` remains the release setting. Leave `NEXT_PUBLIC_DESIGN_PACK_EMAIL` and `NEXT_PUBLIC_DESIGN_PACK_CHECKOUT_URL` empty. The $19 page only displays the planned package and points to the free AI beta; this release does not open paid orders or payment collection.
 
 ## Development and deployment
+
+The Cloudflare Pages dashboard **must use `npm run build` as its build command**, with the repository root as the root directory and `out` as the build output directory. Do not use `npx next build` directly: the package build script first runs `npm run cf:types` to generate the ignored `worker-configuration.d.ts` / `CloudflareEnv` declarations required on a clean build runner.
+
+Production configuration for the existing `guitarcanvas` Pages project:
+
+- Production branch: `main`; Next.js remains a static export in `out`.
+- Pages Functions are built from the repository's `functions/api/ai` directory alongside the static site.
+- `wrangler.jsonc` sets compatibility date `2026-12-02`, `nodejs_compat`, the `AI_DB` D1 database and private `AI_IMAGES` R2 bucket.
+- Public runtime settings: `AI_ENABLED=true`, `AI_DAILY_IMAGE_LIMIT=32`, `OPENAI_BASE_URL=https://api.tu-zi.com/v1`. The API key and session secret remain server secrets described above.
+- Preview deployments disable AI generation and have no production D1/R2 bindings. Payment collection stays closed in production and preview.
 
 1. `npm ci`
 2. Configure local `.dev.vars`.
