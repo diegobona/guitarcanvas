@@ -1,0 +1,5 @@
+# Server-side secrets. Never prefix these with NEXT_PUBLIC_.
+# Reuse the approved image gateway key from AiBodyEditor's OPENAI_API_KEY.
+OPENAI_API_KEY=
+# Set a random 32-byte secret to pseudonymize daily visitor limits.
+AI_SESSION_SECRET=

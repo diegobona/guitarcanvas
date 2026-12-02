@@ -7,3 +7,7 @@ build/
 !.env.example
 .next-dev.out.log
 .next-dev.err.log
+.wrangler/
+.dev.vars*
+!.dev.vars.example
+worker-configuration.d.ts

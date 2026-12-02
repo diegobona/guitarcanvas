@@ -1,0 +1,26 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "guitarcanvas",
+  "pages_build_output_dir": "out",
+  "compatibility_date": "2026-12-02",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [{
+    "binding": "AI_DB",
+    "database_name": "guitarcanvas-ai",
+    "database_id": "8dadfe20-d89a-4769-b952-54e6ec027a9d",
+    "migrations_dir": "migrations"
+  }],
+  "r2_buckets": [{ "binding": "AI_IMAGES", "bucket_name": "guitarcanvas-ai" }],
+  "vars": {
+    "AI_ENABLED": "true",
+    "AI_DAILY_IMAGE_LIMIT": "32",
+    "OPENAI_BASE_URL": "https://api.tu-zi.com/v1"
+  },
+  "env": {
+    "preview": {
+      "vars": { "AI_ENABLED": "false", "AI_DAILY_IMAGE_LIMIT": "0", "OPENAI_BASE_URL": "https://api.tu-zi.com/v1" },
+      "d1_databases": [],
+      "r2_buckets": []
+    }
+  }
+}

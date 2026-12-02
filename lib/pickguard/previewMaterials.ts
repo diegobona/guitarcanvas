@@ -10,7 +10,7 @@ export const finishes = [
 export type FinishId = (typeof finishes)[number]["id"];
 export type PreviewShape = "strat" | "tele";
 
-const previewOutlines = {
+export const previewOutlines = {
   strat: {
     width: 400, height: 500,
     edge: "M34 57 Q27 53 26 65 C41 137 49 185 31 246 C14 299 -5 335 6 383 Q17 440 68 440 L67 421 Q67 414 75 413 L194 408 Q202 408 202 416 L203 431 C268 419 299 445 343 480 C368 498 394 505 398 483 C398 448 360 369 335 319 C303 256 296 228 317 159 C340 89 359 40 324 2 Q320 -2 318 15 C307 106 239 136 170 100 Q165 112 154 112 L84 115 Q71 115 70 105 L69 67 Z",

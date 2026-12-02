@@ -28,6 +28,7 @@ body {
 .brand-pick i { display: block; width: 8px; height: 12px; border: 1.5px solid #f1d7b7; border-radius: 50% 50% 55% 20%; }
 .site-header nav { gap: clamp(18px,3.2vw,48px); color: var(--ink); font-size: .88rem; font-weight: 600; }
 .site-header nav > a, .site-footer nav > a { padding-block: 10px; }
+.site-header nav > a { white-space: nowrap; }
 .site-header nav > a:hover, .site-footer nav a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .site-header .pack-nav-link {
   gap: 8px; border: 1px solid #b7c6b9; border-radius: 30px; padding: 9px 16px;
@@ -73,6 +74,7 @@ body {
 }
 @media (max-width: 480px) {
   .site-header-inner { min-height: 60px; }
+  .site-header .preview-nav-link { display: none; }
   .site-header nav { gap: 12px; font-size: .8rem; }
   .site-header .pack-nav-link { padding: 8px 10px; gap: 3px; }
   .brand-wordmark { font-size: 1.12rem; gap: 7px; }

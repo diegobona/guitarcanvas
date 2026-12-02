@@ -68,7 +68,7 @@ export function DesignPackBrief({ checkoutUrl, email }: Props) {
       {checkoutUrl && (
         <div className={styles.checkout}>
           <h2 id="design-brief-title">Get your design pack</h2>
-          <p>Use your project email at checkout so the designer can follow up about your guitar photo and artwork.</p>
+          <p>Use your project email at checkout for your AI design pack.</p>
           <a className={styles.action} href={checkoutUrl}>Continue to checkout · $19 <ArrowUpRight size={16} aria-hidden="true" /></a>
         </div>
       )}
@@ -78,7 +78,7 @@ export function DesignPackBrief({ checkoutUrl, email }: Props) {
           <p>{email
             ? "Describe your guitar and the look you have in mind. You can add a photo in your email."
             : checkoutUrl
-              ? "Keep a copy of your ideas to share when the designer gets in touch."
+              ? "Keep a copy of your ideas for your AI design session."
               : "Orders are currently closed. You can still prepare your design brief and download a copy."}</p>
         </div>
         <label htmlFor="pack-model">Guitar model

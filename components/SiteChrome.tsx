@@ -17,7 +17,8 @@ export function SiteHeader() {
       <div className="site-header-inner">
         <Wordmark />
         <nav aria-label="Main navigation">
-          <Link href="/#preview">Free preview</Link>
+          <Link className="preview-nav-link" href="/#preview">Free preview</Link>
+          <Link href="/ai-design/">AI design</Link>
           <Link className="pack-nav-link" href="/design-pack/">Design pack <ArrowUpRight size={15} aria-hidden="true" /></Link>
         </nav>
       </div>

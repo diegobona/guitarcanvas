@@ -1,0 +1,43 @@
+# AI pickguard studio
+
+The existing static Next.js site remains on Cloudflare Pages. Pages Functions under `functions/api/ai` provide the server-side image API. Paid design-pack checkout remains disabled.
+
+## Generation
+
+The adapter follows AiBodyEditor's current image gateway: `https://api.tu-zi.com/v1beta/models/nano-banana-2:generateContent`, `Authorization: Bearer`, and `imageConfig.imageSize = 4K`. Each concept is a separate synchronous request. The selected artwork is supplied as Gemini `inlineData` for a revision. There are no automatic paid retries. The provider may return varying pixel dimensions; downloads preserve the actual source image.
+
+The brief and optional artwork reference go to this image service. The user's guitar photo stays in the browser and is composited locally. The model generates flat artwork; deterministic canvas code clips it into illustrative Strat/Tele shapes. Shapes, openings and exports are visual references, not verified manufacturing templates.
+
+## Trial and storage
+
+- One session per network per UTC day, three original slots and one revision slot.
+- Sessions expire after 24 hours. Finished files should be downloaded within that window.
+- One active generation per session; each failed slot permits one manual retry.
+- Global daily attempted-image cap defaults to 32 through `AI_DAILY_IMAGE_LIMIT`.
+- Atomic D1 reservations enforce slot, concurrency and daily limits. Attempt fencing prevents interrupted requests from replacing later results.
+- A random HttpOnly/SameSite cookie grants access to the session. Only a SHA-256 token digest and an HMAC daily visitor key are stored; raw IP addresses are not stored.
+- Reference and result images are stored in a private R2 bucket. The image endpoint requires the owning session cookie. No public bucket URL is enabled.
+- No automatic deletion policy is configured. Session expiry limits website access; it does not delete stored objects. Storage retention must be configured separately if desired.
+
+## Configuration
+
+Tracked `wrangler.jsonc` owns the Pages bindings and public runtime variables. Production has `AI_DB` (D1) and `AI_IMAGES` (R2); preview deployments disable generation and omit production bindings.
+
+Server secrets: `OPENAI_API_KEY` (the approved shared image gateway key) and `AI_SESSION_SECRET` (random high-entropy value). Set through `wrangler pages secret put` or `pages secret bulk` using stdin. Never use `NEXT_PUBLIC_` for either secret. Local secrets go in ignored `.dev.vars`; see `.dev.vars.example`.
+
+`DESIGN_PACK_ORDERS_OPEN=false` remains the default. The $19 page describes the planned package and points to the free AI beta.
+
+## Development and deployment
+
+1. `npm ci`
+2. Configure local `.dev.vars`.
+3. `npx wrangler d1 migrations apply guitarcanvas-ai --local`
+4. `npm run build`
+5. `npm run preview` (Cloudflare Pages local runtime). `next dev` alone does not serve the Pages Functions.
+6. `npm test` and `npm run lint`.
+
+The Git-connected production project builds from main. Apply migrations to the verified `guitarcanvas-ai` database before releasing backend changes. `npm run deploy` also deploys the built output to the existing GuitarCanvas Pages project.
+
+## Download package
+
+`final-artwork.png`, `pickguard-visual.png`, optional `guitar-mockup.jpg`, `design-reference.pdf`, and UTF-8 `README.txt` are generated locally and bundled into one ZIP. The source artwork is independent of the guitar photograph. The PDF is a page-fit design reference, never a 1:1 fit or drilling guide.

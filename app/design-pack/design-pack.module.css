@@ -107,6 +107,8 @@
   padding-top: 16px;
 }
 
+.offer > .action { margin-block: 20px; }
+
 .panel {
   background: #fffdf7;
   border: 1px solid #cdd2c6;
