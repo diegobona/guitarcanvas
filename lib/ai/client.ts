@@ -22,10 +22,12 @@ function parseDesign(value: unknown): AiDesign {
   if (value.status !== "pending" && value.status !== "complete" && value.status !== "failed") invalidResponse();
   if (value.error !== undefined && typeof value.error !== "string") invalidResponse();
   if (value.imageUrl !== undefined && (typeof value.imageUrl !== "string" || value.imageUrl !== `/api/ai/artwork/${value.id}`)) invalidResponse();
+  if (value.previewUrl !== undefined && value.previewUrl !== `/api/ai/artwork/${value.id}?preview=1`) invalidResponse();
   if (value.status === "complete" && typeof value.imageUrl !== "string") invalidResponse();
   return {
     id: value.id, slot: value.slot, status: value.status,
     ...(typeof value.imageUrl === "string" ? { imageUrl: value.imageUrl } : {}),
+    ...(typeof value.previewUrl === "string" ? { previewUrl: value.previewUrl } : {}),
     ...(typeof value.error === "string" ? { error: value.error } : {}),
   };
 }

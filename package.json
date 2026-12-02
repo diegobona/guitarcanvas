@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "tsx --test tests/*.test.ts",
-    "cf:types": "wrangler types --env-interface CloudflareEnv --include-runtime=false",
+    "cf:types": "wrangler types --env-interface CloudflareEnv --include-runtime=false && wrangler types -c workers/image-preview/wrangler.jsonc --env-interface ImagePreviewWorkerEnv --include-runtime=false workers/image-preview/worker-configuration.d.ts",
+    "deploy:preview-worker": "wrangler deploy -c workers/image-preview/wrangler.jsonc",
     "preview": "wrangler pages dev out --port 4318",
     "deploy": "wrangler pages deploy out --project-name guitarcanvas --branch main"
   },

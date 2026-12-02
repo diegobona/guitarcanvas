@@ -41,6 +41,7 @@ export function AiDesignStudio() {
   const [guard, setGuard] = useState<UploadedPhoto | null>(null);
   const [guardReadyKey, setGuardReadyKey] = useState("");
   const [guardError, setGuardError] = useState<string | null>(null);
+  const [previewAttempt, setPreviewAttempt] = useState(0);
   const [previewMode, setPreviewMode] = useState<"guard" | "guitar">("guard");
   const [renderedTransform, setRenderedTransform] = useState<RenderedStickerTransform | null>(null);
   const [uploading, setUploading] = useState<"reference" | "guitar" | null>(null);
@@ -118,19 +119,22 @@ export function AiDesignStudio() {
   const selected = session?.designs.find(design => design.id === draft.selectedId && design.status === "complete") ?? session?.designs.find(design => design.status === "complete");
   const readyCount = session?.designs.filter(design => design.slot < 3 && design.status === "complete").length ?? 0;
   const revisionDesign = session?.designs.find(design => design.slot === 3);
+  const previewUrl = selected?.previewUrl ?? selected?.imageUrl;
   const guardKey = `${selected?.id ?? ""}:${draft.shape}:${draft.layout}:${JSON.stringify(draft.placement)}`;
   const guardReady = Boolean(guard && guardReadyKey === guardKey);
 
   useEffect(() => {
-    if (!selected?.imageUrl) return;
+    if (!previewUrl) return;
     let current = true;
+    const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      getArtworkGuard(draft.shape, selected.imageUrl!, draft.placement, draft.layout).then(result => {
+      setGuardError(null);
+      getArtworkGuard(draft.shape, previewUrl, draft.placement, draft.layout, "preview", controller.signal).then(result => {
         if (current) { setGuard(result); setGuardReadyKey(guardKey); setGuardError(null); }
       }).catch(failure => { if (current) setGuardError(errorText(failure)); });
     }, 120);
-    return () => { current = false; window.clearTimeout(timer); };
-  }, [selected?.imageUrl, draft.shape, draft.layout, draft.placement, guardKey]);
+    return () => { current = false; controller.abort(); window.clearTimeout(timer); };
+  }, [previewUrl, draft.shape, draft.layout, draft.placement, guardKey, previewAttempt]);
 
   async function generate() {
     if (running.current || !enabled) return;
@@ -210,8 +214,9 @@ export function AiDesignStudio() {
     setExporting(true);
     setError(null);
     try {
-      const mockupDataUrl = draft.photo ? await getMockupDataUrl({ photo: draft.photo, guard, stickerTransform: renderedTransform ?? draft.transform }) : undefined;
-      await downloadDesignPack({ artworkUrl: selected.imageUrl, guard, mockupDataUrl, prompt: session?.prompt ?? draft.prompt, style: session?.style ?? draft.style, shape: draft.shape, layout: draft.layout, placement: draft.placement, designId: selected.id, revision: selected.slot === 3 ? session?.revisionPrompt ?? draft.revision : undefined });
+      const exportGuard = await getArtworkGuard(draft.shape, selected.imageUrl, draft.placement, draft.layout, "export");
+      const mockupDataUrl = draft.photo ? await getMockupDataUrl({ photo: draft.photo, guard: exportGuard, stickerTransform: renderedTransform ?? draft.transform }) : undefined;
+      await downloadDesignPack({ artworkUrl: selected.imageUrl, guard: exportGuard, mockupDataUrl, prompt: session?.prompt ?? draft.prompt, style: session?.style ?? draft.style, shape: draft.shape, layout: draft.layout, placement: draft.placement, designId: selected.id, revision: selected.slot === 3 ? session?.revisionPrompt ?? draft.revision : undefined });
     } catch (failure) { setError(errorText(failure)); }
     finally { setExporting(false); }
   }
@@ -243,7 +248,7 @@ export function AiDesignStudio() {
           {session && <p className={styles.sessionNote}>This session uses the idea above. Your three concepts and one refinement stay available for 24 hours.</p>}
           <button className={styles.primary} type="button" disabled={!enabled || checking || Boolean(busy) || Boolean(uploading) || hasPending || readyCount === 3} onClick={() => void generate()}>{busy ? <LoaderCircle className={styles.spin} size={18} aria-hidden /> : <Sparkles size={18} aria-hidden />}{checking ? "Checking availability…" : busy ?? (readyCount === 3 ? "Three concepts ready" : session ? "Continue generating concepts" : "Generate 3 concepts")}</button>
           <p className={styles.limit}>One free session per network each day, subject to daily capacity. No payment required.</p>
-          <button className={styles.textButton} type="button" disabled={checking || Boolean(busy)} onClick={() => { setChecking(true); setError(null); void refresh(); }}><RefreshCw size={14} aria-hidden /> Refresh saved session</button>
+          <button className={styles.textButton} type="button" disabled={checking || Boolean(busy)} onClick={() => { setChecking(true); setError(null); setPreviewAttempt(value => value + 1); void refresh(); }}><RefreshCw size={14} aria-hidden /> Refresh saved session</button>
         </aside>
 
         <section className={styles.canvasArea} aria-label="Your AI concepts and preview">
@@ -274,8 +279,8 @@ export function AiDesignStudio() {
           </>}
 
           <div className={styles.concepts} ref={resultsRef} aria-label="Design concepts">
-            {[0, 1, 2].map(slot => <ConceptCard key={slot} design={session?.designs.find(design => design.slot === slot)} slot={slot} selectedId={selected?.id} shape={draft.shape} layout={draft.layout} active={Boolean(busy?.includes(`concept ${slot + 1}`))} onSelect={id => { patch({ selectedId: id, placement: defaultArtworkPlacement }); }} />)}
-            {revisionDesign && <ConceptCard design={revisionDesign} slot={3} selectedId={selected?.id} shape={draft.shape} layout={draft.layout} active={Boolean(busy?.includes("Refining"))} onSelect={id => patch({ selectedId: id, placement: defaultArtworkPlacement })} />}
+            {[0, 1, 2].map(slot => <ConceptCard key={slot} design={session?.designs.find(design => design.slot === slot)} slot={slot} selectedId={selected?.id} shape={draft.shape} layout={draft.layout} previewAttempt={previewAttempt} active={Boolean(busy?.includes(`concept ${slot + 1}`))} onSelect={id => { patch({ selectedId: id, placement: defaultArtworkPlacement }); }} />)}
+            {revisionDesign && <ConceptCard design={revisionDesign} slot={3} selectedId={selected?.id} shape={draft.shape} layout={draft.layout} previewAttempt={previewAttempt} active={Boolean(busy?.includes("Refining"))} onSelect={id => patch({ selectedId: id, placement: defaultArtworkPlacement })} />}
           </div>
 
           {selected && <section className={styles.refine} aria-labelledby="refine-title"><div><h2 id="refine-title">Make it yours</h2><p>{revisionDesign?.status === "complete" ? "Your AI refinement is ready. Compare it with the original concepts above." : "One AI refinement is included. Describe the change you want to make to your selected concept."}</p></div>{revisionDesign?.status !== "complete" && <><label className={styles.label}>What would you change?<textarea rows={2} maxLength={600} placeholder="Use less gold, make the waves larger, and simplify the background…" value={draft.revision} disabled={Boolean(busy) || revisionDesign?.status === "pending"} onChange={event => patch({ revision: event.target.value })} /></label><button className={styles.secondary} type="button" disabled={draft.revision.trim().length < 3 || Boolean(busy) || hasPending || !enabled} onClick={() => void revise()}><Sparkles size={16} aria-hidden />{revisionDesign?.status === "failed" ? "Retry refinement" : `Refine ${conceptName(selected.slot).toLowerCase()}`}</button></>}</section>}
@@ -288,14 +293,16 @@ export function AiDesignStudio() {
   );
 }
 
-function ConceptCard({ design, slot, selectedId, shape, layout, active, onSelect }: { design?: AiDesign; slot: number; selectedId?: string; shape: PreviewShape; layout: PickupLayout; active: boolean; onSelect: (id: string) => void }) {
+function ConceptCard({ design, slot, selectedId, shape, layout, previewAttempt, active, onSelect }: { design?: AiDesign; slot: number; selectedId?: string; shape: PreviewShape; layout: PickupLayout; previewAttempt: number; active: boolean; onSelect: (id: string) => void }) {
   const [thumbnail, setThumbnail] = useState<string | null>(null);
+  const previewUrl = design?.previewUrl ?? design?.imageUrl;
   useEffect(() => {
-    if (!design?.imageUrl) return;
+    if (!previewUrl) return;
     let current = true;
-    getArtworkGuard(shape, design.imageUrl, defaultArtworkPlacement, layout).then(image => { if (current) setThumbnail(image.dataUrl); }).catch(() => { if (current) setThumbnail(null); });
-    return () => { current = false; };
-  }, [design?.imageUrl, shape, layout]);
+    const controller = new AbortController();
+    getArtworkGuard(shape, previewUrl, defaultArtworkPlacement, layout, "thumbnail", controller.signal).then(image => { if (current) setThumbnail(image.dataUrl); }).catch(() => { if (current) setThumbnail(null); });
+    return () => { current = false; controller.abort(); };
+  }, [previewUrl, shape, layout, previewAttempt]);
   const isReady = design?.status === "complete";
-  return <button type="button" className={`${styles.concept} ${selectedId === design?.id && isReady ? styles.selected : ""}`} disabled={!isReady} aria-pressed={isReady && selectedId === design?.id} onClick={() => design && onSelect(design.id)}><span className={styles.conceptImage}>{isReady && (thumbnail || design.imageUrl) ? <img src={thumbnail ?? design.imageUrl} alt={`${conceptName(slot)} artwork preview`} /> : active || design?.status === "pending" ? <LoaderCircle className={styles.spin} size={25} aria-hidden /> : <span className={styles.placeholderPick} aria-hidden />}</span><span className={styles.conceptTitle}><strong>{conceptName(slot)}</strong>{selectedId === design?.id && isReady && <Check size={16} aria-hidden />}</span><small>{isReady ? selectedId === design?.id ? "Selected" : "Select this design" : design?.status === "failed" ? "Could not finish · continue to retry" : active || design?.status === "pending" ? "Generating…" : "Waiting for your idea"}</small></button>;
+  return <button type="button" className={`${styles.concept} ${selectedId === design?.id && isReady ? styles.selected : ""}`} disabled={!isReady} aria-pressed={isReady && selectedId === design?.id} onClick={() => design && onSelect(design.id)}><span className={styles.conceptImage}>{isReady && thumbnail ? <img src={thumbnail} alt={`${conceptName(slot)} artwork preview`} /> : active || design?.status === "pending" ? <LoaderCircle className={styles.spin} size={25} aria-hidden /> : <span className={styles.placeholderPick} aria-hidden />}</span><span className={styles.conceptTitle}><strong>{conceptName(slot)}</strong>{selectedId === design?.id && isReady && <Check size={16} aria-hidden />}</span><small>{isReady ? selectedId === design?.id ? "Selected" : "Select this design" : design?.status === "failed" ? "Could not finish · continue to retry" : active || design?.status === "pending" ? "Generating…" : "Waiting for your idea"}</small></button>;
 }

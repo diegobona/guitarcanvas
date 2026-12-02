@@ -1,0 +1,14 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "guitarcanvas-image-preview",
+  "main": "index.ts",
+  "compatibility_date": "2026-12-02",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [],
+  "images": { "binding": "IMAGES" },
+  "observability": {
+    "enabled": true,
+    "traces": { "enabled": true }
+  }
+}

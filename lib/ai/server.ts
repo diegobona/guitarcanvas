@@ -109,7 +109,11 @@ async function currentSession(request: Request, env: AiEnv) {
 }
 
 function publicDesign(row: DesignRow): AiDesign {
-  return { id: row.id, slot: row.slot, status: row.status, ...(row.status === "complete" ? { imageUrl: `/api/ai/artwork/${row.id}` } : {}), ...(row.error ? { error: row.error } : {}) };
+  return { id: row.id, slot: row.slot, status: row.status, ...(row.status === "complete" ? artworkUrls(row.id) : {}), ...(row.error ? { error: row.error } : {}) };
+}
+
+function artworkUrls(id: string) {
+  return { imageUrl: `/api/ai/artwork/${id}`, previewUrl: `/api/ai/artwork/${id}?preview=1` };
 }
 
 async function publicSession(session: SessionRow, env: AiEnv): Promise<AiSession> {
@@ -209,7 +213,7 @@ export async function generate(request: Request, env: AiEnv, revision: boolean) 
       .bind(imageKey, Date.now(), id, task.attempts).run();
     if (finalized.meta.changes !== 1) throw new HttpError(409, "SUPERSEDED", "This request was superseded. Refresh your saved session for the latest design.");
     console.log(JSON.stringify({ event: "ai_design_complete", designId: id, slot }));
-    return json({ design: { id, slot, status: "complete", imageUrl: `/api/ai/artwork/${id}` } });
+    return json({ design: { id, slot, status: "complete", ...artworkUrls(id) } });
   } catch (error) {
     if (error instanceof HttpError) throw error;
     const code = typeof error === "object" && error !== null && "code" in error ? String(error.code).replace(/[^A-Z_]/g, "").slice(0, 50) : "GENERATION_FAILED";
@@ -226,7 +230,53 @@ export async function artwork(request: Request, env: AiEnv, id: string) {
   if (!/^[a-f0-9-]{36}$/.test(id)) throw new HttpError(404, "NOT_FOUND", "Artwork not found.");
   const row = await env.AI_DB.prepare("SELECT * FROM ai_designs WHERE id=? AND session_id=? AND status='complete'").bind(id, session.id).first<DesignRow>();
   if (!row?.image_key) throw new HttpError(404, "NOT_FOUND", "Artwork not found.");
-  const object = await env.AI_IMAGES.get(row.image_key);
+  const wantsPreview = new URL(request.url).searchParams.get("preview") === "1";
+  const previewKey = `${row.image_key}/preview-v1.jpg`;
+  let object = wantsPreview ? await env.AI_IMAGES.get(previewKey) : null;
+  let previewFallback = false;
+  if (!object && wantsPreview && env.AI_PREVIEW) {
+    const previewStarted = Date.now();
+    const source = await env.AI_IMAGES.get(row.image_key);
+    if (!source) throw new HttpError(404, "NOT_FOUND", "Artwork is no longer available.");
+    try {
+      // Only the private service binding sees the original bytes; no public image URL.
+      const optimized = await env.AI_PREVIEW.fetch("https://preview.internal/", {
+        method: "POST", body: source.body,
+        headers: { "Content-Type": source.httpMetadata?.contentType ?? "image/png" },
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (!optimized.ok || optimized.headers.get("Content-Type")?.split(";")[0] !== "image/jpeg") {
+        await optimized.body?.cancel();
+        throw new Error("PREVIEW_UNAVAILABLE");
+      }
+      const bytes = new Uint8Array(await optimized.arrayBuffer());
+      if (bytes.length > 2 * 1024 * 1024 || bytes[0] !== 255 || bytes[1] !== 216 || bytes[2] !== 255) throw new Error("INVALID_PREVIEW");
+      await env.AI_IMAGES.put(previewKey, bytes, { httpMetadata: { contentType: "image/jpeg" } });
+      object = await env.AI_IMAGES.get(previewKey);
+      console.log(JSON.stringify({ event: "ai_preview_created", designId: id, sourceBytes: source.size, previewBytes: bytes.length, durationMs: Date.now() - previewStarted }));
+    } catch {
+      // Preserve existing artwork if the optional image optimizer is unavailable.
+      console.warn(JSON.stringify({ event: "ai_preview_fallback", designId: id }));
+    }
+  }
+  if (!object) {
+    previewFallback = wantsPreview;
+    object = await env.AI_IMAGES.get(row.image_key);
+  }
   if (!object) throw new HttpError(404, "NOT_FOUND", "Artwork is no longer available.");
-  return new Response(object.body, { headers: { "Content-Type": object.httpMetadata?.contentType ?? "image/png", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "same-origin" } });
+  // Browser-only caching is bounded by session expiry. Vary prevents reuse under
+  // another cookie; every network/conditional request above still checks ownership.
+  const maxAge = Math.max(0, Math.min(3600, Math.floor((session.expires_at - Date.now()) / 1000)));
+  const headers = new Headers({
+    "Content-Type": object.httpMetadata?.contentType ?? "image/png",
+    "Cache-Control": previewFallback ? "private, no-store" : `private, max-age=${maxAge}, must-revalidate`,
+    "Vary": "Cookie", "ETag": object.httpEtag,
+    "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "same-origin",
+  });
+  if (!previewFallback && request.headers.get("If-None-Match") === object.httpEtag) {
+    await object.body.cancel();
+    return new Response(null, { status: 304, headers });
+  }
+  headers.set("Content-Length", String(object.size));
+  return new Response(object.body, { headers });
 }

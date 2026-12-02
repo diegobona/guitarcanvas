@@ -25,8 +25,10 @@ before(async () => {
   migration = await readFile(new URL("../migrations/0001_ai_studio.sql", import.meta.url), "utf8");
 });
 
-async function fixture(context: TestContext, limit = "32", enabled = "true") {
+async function fixture(context: TestContext, limit = "32", enabled = "true", previewStatus = 200) {
   const calls: { body: string }[] = [];
+  const previewCalls: number[] = [];
+  const previewBytes = new Uint8Array([255, 216, 255, 224, 0, 1, 255, 217]);
   const replies: { status: number; data: string; milliseconds: number; remaining: number }[] = [];
   const mf = new Miniflare(convertV4MiniflareOptions({
     modules: true, script, compatibilityDate: "2026-12-02",
@@ -41,6 +43,12 @@ async function fixture(context: TestContext, limit = "32", enabled = "true") {
       return new MiniflareResponse(reply.data, { status: reply.status, headers: { "Content-Type": "application/json" } });
     },
     d1Databases: ["AI_DB"], r2Buckets: ["AI_IMAGES"],
+    serviceBindings: { AI_PREVIEW: async (request) => {
+      assert.equal(request.method, "POST");
+      assert.equal(request.headers.get("content-type"), "image/png");
+      previewCalls.push((await request.arrayBuffer()).byteLength);
+      return new MiniflareResponse(previewBytes, { status: previewStatus, headers: { "Content-Type": "image/jpeg" } });
+    } },
     bindings: { AI_ENABLED: enabled, AI_DAILY_IMAGE_LIMIT: limit, OPENAI_BASE_URL: "https://api.tu-zi.com/v1", OPENAI_API_KEY: "test-only-provider-key", AI_SESSION_SECRET: "test-only-session-secret" },
   }));
   context.after(async () => { await mf.dispose(); });
@@ -55,7 +63,7 @@ async function fixture(context: TestContext, limit = "32", enabled = "true") {
   const post = (path: string, body: unknown, cookie = "", ip = "203.0.113.1") => mf.dispatchFetch(origin + path, {
     method: "POST", headers: { Origin: origin, "Content-Type": "application/json", Cookie: cookie, "CF-Connecting-IP": ip }, body: JSON.stringify(body),
   });
-  const get = (path: string, cookie = "") => mf.dispatchFetch(origin + path, { headers: { Cookie: cookie } });
+  const get = (path: string, cookie = "", headers: Record<string, string> = {}) => mf.dispatchFetch(origin + path, { headers: { Cookie: cookie, ...headers } });
   async function start(ip = "203.0.113.1", extra: Record<string, unknown> = {}) {
     const response = await post("/api/ai/session", { prompt: "Green botanical shapes with cream details", style: "botanical", ...extra }, "", ip);
     assert.equal(response.status, 201, await response.clone().text());
@@ -63,7 +71,7 @@ async function fixture(context: TestContext, limit = "32", enabled = "true") {
     const body = await response.json() as { session: { id: string } };
     return { cookie, id: body.session.id, headers: response.headers };
   }
-  return { mf, db, bucket, calls, provider, post, get, start };
+  return { mf, db, bucket, calls, previewCalls, previewBytes, provider, post, get, start };
 }
 
 async function waitFor(check: () => boolean | Promise<boolean>) {
@@ -207,11 +215,62 @@ describe("AI Pages API with real local D1 and R2", () => {
     const ownImage = await f.get(result.design.imageUrl, owner.cookie);
     assert.equal(ownImage.status, 200);
     assert.equal(ownImage.headers.get("Cross-Origin-Resource-Policy"), "same-origin");
-    assert.match(ownImage.headers.get("Cache-Control")!, /private, no-store/);
+    assert.match(ownImage.headers.get("Cache-Control")!, /private, max-age=\d+, must-revalidate/);
+    assert.equal(ownImage.headers.get("Vary"), "Cookie");
     assert.equal((await f.get(result.design.imageUrl, other.cookie)).status, 404);
     assert.equal((await f.get(result.design.imageUrl)).status, 401);
     const revision = await f.post("/api/ai/revise", { sourceId: result.design.id, instruction: "More blue please" }, other.cookie);
     assert.equal(revision.status, 400);
+    assert.equal(f.calls.length, 1);
+  });
+
+  it("creates a small private preview once while preserving original artwork", async (context) => {
+    const f = await fixture(context);
+    const { cookie } = await f.start();
+    f.provider();
+    const { design } = await (await f.post("/api/ai/generate", { slot: 0 }, cookie)).json() as { design: { id: string; imageUrl: string; previewUrl: string } };
+    assert.equal(design.previewUrl, `${design.imageUrl}?preview=1`);
+    const first = await f.get(design.previewUrl, cookie);
+    assert.equal(first.status, 200);
+    assert.equal(first.headers.get("Content-Type"), "image/jpeg");
+    assert.deepEqual(new Uint8Array(await first.arrayBuffer()), f.previewBytes);
+    const second = await f.get(design.previewUrl, cookie);
+    assert.deepEqual(new Uint8Array(await second.arrayBuffer()), f.previewBytes);
+    assert.equal(f.previewCalls.length, 1);
+    const original = await f.get(design.imageUrl, cookie);
+    assert.equal(original.headers.get("Content-Type"), "image/png");
+    assert.equal(Buffer.from(await original.arrayBuffer()).toString("base64"), png);
+    assert.equal(f.calls.length, 1, "Preview resizing must never spend an AI generation");
+  });
+
+  it("revalidates ownership before serving a cached preview or a 304", async (context) => {
+    const f = await fixture(context);
+    const owner = await f.start();
+    const other = await f.start("203.0.113.2");
+    f.provider();
+    const { design } = await (await f.post("/api/ai/generate", { slot: 0 }, owner.cookie)).json() as { design: { previewUrl: string } };
+    const image = await f.get(design.previewUrl, owner.cookie);
+    const etag = image.headers.get("ETag");
+    assert.ok(etag);
+    assert.equal(image.headers.get("Vary"), "Cookie");
+    assert.equal(Number(image.headers.get("Content-Length")), f.previewBytes.length);
+    assert.equal((await f.get(design.previewUrl, owner.cookie, { "If-None-Match": etag })).status, 304);
+    assert.equal((await f.get(design.previewUrl, other.cookie, { "If-None-Match": etag })).status, 404);
+    assert.equal((await f.get(design.previewUrl, "", { "If-None-Match": etag })).status, 401);
+    assert.equal(f.previewCalls.length, 1);
+  });
+
+  it("keeps original images available when preview transformation fails", async (context) => {
+    const f = await fixture(context, "32", "true", 503);
+    const { cookie } = await f.start();
+    f.provider();
+    const { design } = await (await f.post("/api/ai/generate", { slot: 0 }, cookie)).json() as { design: { previewUrl: string } };
+    const response = await f.get(design.previewUrl, cookie);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("Content-Type"), "image/png");
+    assert.equal(Buffer.from(await response.arrayBuffer()).toString("base64"), png);
+    assert.equal(response.headers.get("Cache-Control"), "private, no-store");
+    assert.equal(f.previewCalls.length, 1);
     assert.equal(f.calls.length, 1);
   });
 

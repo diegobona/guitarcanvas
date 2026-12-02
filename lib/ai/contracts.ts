@@ -13,6 +13,7 @@ export type AiDesign = {
   slot: number;
   status: "pending" | "complete" | "failed";
   imageUrl?: string;
+  previewUrl?: string;
   error?: string;
 };
 export type AiSession = {

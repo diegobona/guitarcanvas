@@ -39,6 +39,14 @@ Production configuration for the existing `guitarcanvas` Pages project:
 - Public runtime settings: `AI_ENABLED=true`, `AI_DAILY_IMAGE_LIMIT=32`, `OPENAI_BASE_URL=https://api.tu-zi.com/v1`. The API key and session secret remain server secrets described above.
 - Preview deployments disable AI generation and have no production D1/R2 bindings. Payment collection stays closed in production and preview.
 
+### Fast image previews
+
+The browser requests `?preview=1` for screen rendering instead of loading the 4K original into every card. Pages calls the private `guitarcanvas-image-preview` Worker through `AI_PREVIEW`; its Images binding resizes to at most 1200 pixels and JPEG quality 82. The optimized derivative is saved next to the original in private R2, including for designs created before this change. No AI generation is used for resizing. Both original and preview requests check session ownership; browser-only caching varies by cookie and expires no later than the session. Optimizer failures fall back to the original without caching that fallback.
+
+Screen guards use 800×1000 WebP, thumbnails use 240×300 WebP (Strat dimensions). Export reloads the original on demand, retaining its resolution and the 1600×2000 transparent guard PNG. Promise and bounded crop caches avoid repeated downloads and PNG encoding during adjustments.
+
+Deploy `npm run deploy:preview-worker` before the Pages release that adds its service binding. The helper has `workers_dev=false`, `preview_urls=false`, and no routes; it accepts image bytes only and exposes no public image endpoint. `npm run cf:types` generates both independent environment interfaces.
+
 1. `npm ci`
 2. Configure local `.dev.vars`.
 3. `npx wrangler d1 migrations apply guitarcanvas-ai --local`

@@ -68,6 +68,8 @@ export function getArtworkPickupOpenings(shape: PreviewShape, layout: PickupLayo
 // Browser-only decoded image cache: three concepts plus one revision. Do not retain
 // uploaded guitar/data URLs here, and keep the full-resolution image count bounded.
 const decodedArtwork = new Map<string, Promise<HTMLImageElement>>();
+const renderedArtwork = new Map<string, UploadedPhoto>();
+export type ArtworkRenderPurpose = "preview" | "thumbnail" | "export";
 
 export function loadArtworkImage(url: string): Promise<HTMLImageElement> {
   if (url.startsWith("data:") || url.startsWith("blob:")) return decodeArtworkImage(url);
@@ -92,10 +94,24 @@ async function decodeArtworkImage(url: string): Promise<HTMLImageElement> {
   // Generated art is served on this origin. CORS is required for optional external art.
   if (!url.startsWith("data:") && !url.startsWith("blob:")) image.crossOrigin = "anonymous";
   image.src = url;
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  let timedOut = false;
   try {
-    await image.decode();
+    await Promise.race([
+      image.decode(),
+      new Promise<never>((_, reject) => {
+        timeout = setTimeout(() => {
+          timedOut = true;
+          image.src = "";
+          reject(new Error("Artwork download timed out."));
+        }, 60_000);
+      }),
+    ]);
   } catch {
+    if (timedOut) throw new Error("The artwork took too long to load. Refresh your designs to try again.");
     throw new Error("The artwork could not be loaded. Refresh your designs and try again.");
+  } finally {
+    clearTimeout(timeout);
   }
   if (!image.naturalWidth || !image.naturalHeight) throw new Error("This artwork has no image dimensions.");
   return image;
@@ -106,17 +122,37 @@ export async function getArtworkGuard(
   imageUrl: string,
   placement: ArtworkPlacement,
   layout: PickupLayout,
+  purpose: ArtworkRenderPurpose = "preview",
+  signal?: AbortSignal,
 ): Promise<UploadedPhoto> {
+  signal?.throwIfAborted();
+  const key = JSON.stringify([imageUrl, shape, layout, normalizeArtworkPlacement(placement), purpose]);
+  function cachedRender() {
+    const cached = renderedArtwork.get(key);
+    if (cached) {
+      renderedArtwork.delete(key);
+      renderedArtwork.set(key, cached);
+    }
+    return cached;
+  }
+  const cached = cachedRender();
+  if (cached) return cached;
   const spec = previewOutlines[shape];
   const image = await loadArtworkImage(imageUrl);
+  signal?.throwIfAborted();
+  // Concurrent main/thumbnail requests share the source decode; identical requests
+  // also reuse a finished raster instead of encoding it repeatedly.
+  const loaded = cachedRender();
+  if (loaded) return loaded;
   const plan = getArtworkRenderPlan(spec, { width: image.naturalWidth, height: image.naturalHeight }, placement);
   const canvas = document.createElement("canvas");
-  // This is a visual raster, not a millimetre template or a cutting path.
-  canvas.width = spec.width * 4;
-  canvas.height = spec.height * 4;
+  // Screen previews need far fewer pixels than the downloadable visual raster.
+  const scale = purpose === "export" ? 4 : purpose === "thumbnail" ? 0.6 : 2;
+  canvas.width = Math.round(spec.width * scale);
+  canvas.height = Math.round(spec.height * scale);
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Your browser could not create the pickguard preview.");
-  context.scale(4, 4);
+  context.scale(scale, scale);
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = "high";
   const outline = new Path2D(spec.edge);
@@ -137,10 +173,16 @@ export async function getArtworkGuard(
     context.arc(x, y, radius, 0, Math.PI * 2);
     context.fill();
   }
-  return {
-    dataUrl: canvas.toDataURL("image/png"),
+  const result = {
+    dataUrl: purpose === "export" ? canvas.toDataURL("image/png") : canvas.toDataURL("image/webp", 0.88),
     name: `AI ${shape} ${layout} pickguard visual`,
     width: canvas.width,
     height: canvas.height,
   };
+  // Keep only small screen rasters. Full-resolution exports are generated on demand.
+  if (purpose !== "export") {
+    renderedArtwork.set(key, result);
+    if (renderedArtwork.size > 16) renderedArtwork.delete(renderedArtwork.keys().next().value!);
+  }
+  return result;
 }
