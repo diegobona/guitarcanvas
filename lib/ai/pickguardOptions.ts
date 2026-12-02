@@ -22,7 +22,7 @@ type ShapeDefinition = {
 export const aiPickguardShapes = [
   {
     ...previewOutlines.strat,
-    id: "strat", label: "Strat-style", group: "Strat & Tele",
+    id: "strat", label: "Strat-style", group: "Strat",
     note: "Choose a classic or custom route. H = humbucker, S = single-coil; abbreviations run bridge to neck.",
     defaultLayout: "sss",
     layouts: [
@@ -36,7 +36,7 @@ export const aiPickguardShapes = [
   },
   {
     ...previewOutlines.tele,
-    id: "tele", label: "Tele-style", group: "Strat & Tele",
+    id: "tele", label: "Tele-style", group: "Tele",
     note: "These choices change the neck opening. The bridge pickup sits outside this guard; Esquire leaves the neck area uncut.",
     defaultLayout: "tele",
     layouts: [
@@ -49,7 +49,7 @@ export const aiPickguardShapes = [
     ],
   },
   {
-    id: "tele-custom", label: "Tele Custom-style", group: "Strat & Tele",
+    id: "tele-custom", label: "Tele Custom-style", group: "Tele",
     note: "The larger guard carries four controls and a neck humbucker. The Tele bridge remains outside the guard.",
     width: 400, height: 480,
     edge: "M78 58 Q60 44 48 70 C28 112 20 174 12 235 C1 302 5 345 35 354 L84 358 L87 258 Q87 247 99 247 L215 247 Q226 247 226 258 L226 370 Q226 387 214 393 C249 434 294 472 340 476 Q387 480 395 439 C407 379 372 334 354 296 C333 251 333 225 352 178 C378 108 348 64 321 28 Q313 10 306 29 C283 82 252 119 218 124 L176 108 L174 67 Q173 59 163 59 L100 63 Q90 64 86 57 Z",
@@ -63,7 +63,7 @@ export const aiPickguardShapes = [
     ],
   },
   {
-    id: "tele-deluxe", label: "Tele Deluxe-style", group: "Strat & Tele",
+    id: "tele-deluxe", label: "Tele Deluxe-style", group: "Tele",
     note: "Both pickups sit inside this full-face guard. Wide Range and standard humbuckers use different openings.",
     width: 400, height: 490,
     edge: "M77 56 Q60 45 47 69 C22 118 24 173 13 238 C1 308 2 361 39 389 L72 404 L73 383 Q73 376 84 376 L218 376 Q229 376 229 387 L228 407 C257 438 296 481 342 485 Q391 490 396 448 C404 396 380 351 357 306 C334 258 328 229 348 180 C377 109 352 68 321 27 Q310 9 305 28 C286 79 254 115 221 122 L177 108 L173 65 Q171 57 164 58 L100 62 Q90 63 86 56 Z",
@@ -77,7 +77,7 @@ export const aiPickguardShapes = [
     ],
   },
   {
-    id: "tele-thinline-69", label: "Tele Thinline '69-style", group: "Strat & Tele",
+    id: "tele-thinline-69", label: "Tele Thinline '69-style", group: "Tele",
     note: "The compact '69-style guard clears the f-hole; only its neck pickup passes through the artwork.",
     width: 370, height: 430,
     edge: "M88 62 Q75 55 66 69 L38 124 Q30 144 42 173 L72 218 Q78 226 89 227 L91 221 Q92 214 102 214 L214 214 Q224 214 224 225 L224 302 Q225 322 245 333 C271 349 269 380 286 404 Q302 428 327 422 C358 414 371 386 361 357 C351 324 323 292 309 257 C287 203 314 160 330 120 C343 85 332 54 309 23 Q300 11 295 26 C276 76 246 101 216 104 L176 91 L174 65 Q173 58 166 58 L108 63 Q101 65 97 59 Z",
@@ -91,7 +91,7 @@ export const aiPickguardShapes = [
     ],
   },
   {
-    id: "tele-thinline-72", label: "Tele Thinline '72-style", group: "Strat & Tele",
+    id: "tele-thinline-72", label: "Tele Thinline '72-style", group: "Tele",
     note: "The '72-style outline surrounds two pickups and has its own f-hole clearance and lower control extension.",
     width: 390, height: 460,
     edge: "M80 59 Q65 51 55 71 L28 126 Q20 145 32 176 C46 213 31 252 26 286 Q20 327 44 344 L76 358 L77 362 Q77 371 88 372 L219 372 Q229 372 229 383 L229 390 C254 408 275 446 309 454 Q346 463 367 438 C395 405 389 376 366 346 C339 309 313 278 312 245 C310 202 333 167 344 128 C356 91 341 56 318 23 Q309 12 304 27 C283 78 252 107 221 111 L178 95 L175 65 Q174 58 166 58 L100 63 Q90 64 88 58 Z",
@@ -105,7 +105,7 @@ export const aiPickguardShapes = [
     ],
   },
   {
-    id: "jazzmaster", label: "Jazzmaster-style", group: "Offset guitars",
+    id: "jazzmaster", label: "Jazzmaster-style", group: "Offset",
     note: "Jazzmaster wide-coil pickups are not P90s. Select the matching visual route before placing the artwork.",
     width: 440, height: 510,
     edge: "M49 55 Q32 46 27 69 C23 118 37 157 27 212 C17 264 3 308 7 355 Q10 395 47 419 L79 436 L80 408 Q80 397 91 397 L230 397 Q242 397 242 408 L241 432 C263 456 309 497 352 504 Q395 511 420 485 C449 455 426 406 402 368 C372 321 347 281 358 244 C374 192 405 139 390 92 C378 57 350 29 326 13 Q315 5 313 24 C306 75 285 121 250 134 L190 119 L189 71 Q188 61 177 63 L111 73 Q101 74 96 65 Z",
@@ -120,7 +120,7 @@ export const aiPickguardShapes = [
     ],
   },
   {
-    id: "jaguar", label: "Jaguar-style", group: "Offset guitars",
+    id: "jaguar", label: "Jaguar-style", group: "Offset",
     note: "This guard leaves space for the Jaguar's separate metal control plates. Custom HH routing changes the pickup openings.",
     width: 410, height: 470,
     edge: "M50 58 Q33 48 29 70 C27 120 38 153 27 202 C13 259 4 308 13 342 Q20 367 47 381 L77 397 L78 369 Q78 360 89 360 L224 360 Q236 360 236 372 L236 398 L275 426 L288 408 L307 429 L295 446 L316 462 Q332 470 341 455 L354 433 L329 391 L346 374 L361 396 L383 377 Q393 368 383 352 C362 316 338 282 347 246 L363 200 L339 190 L348 159 L371 166 C384 124 373 87 350 57 L325 29 Q314 16 311 35 C305 76 281 113 249 128 L190 111 L188 73 Q188 64 178 65 L111 75 Q100 76 95 66 Z",
@@ -133,7 +133,7 @@ export const aiPickguardShapes = [
     ],
   },
   {
-    id: "mustang", label: "Mustang-style", group: "Offset guitars",
+    id: "mustang", label: "Mustang-style", group: "Offset",
     note: "Two short-scale pickup positions and upper selector switches. The lower metal control plate is outside this guard.",
     width: 370, height: 450,
     edge: "M51 62 Q35 53 30 75 C20 120 30 164 24 207 C16 260 7 296 14 330 Q22 364 52 381 L83 393 L84 361 Q84 351 95 351 L217 351 Q227 351 227 361 L226 386 L264 422 Q277 436 289 424 L310 401 L282 366 L302 346 L325 366 Q335 376 345 365 L359 348 C369 335 356 308 343 285 C320 245 312 216 323 180 C341 126 339 83 314 49 L294 24 Q283 13 280 31 C271 78 251 106 221 115 L177 104 L175 65 Q173 56 163 58 L104 69 Q94 72 87 64 Z",
@@ -147,7 +147,7 @@ export const aiPickguardShapes = [
     ],
   },
   {
-    id: "sg-full", label: "SG-style · full batwing", group: "SG & archtop guitars",
+    id: "sg-full", label: "SG-style · full batwing", group: "SG",
     note: "The full batwing guard surrounds both pickups. It differs from the small SG guard beside the pickups.",
     width: 420, height: 440,
     edge: "M30 19 Q20 9 19 27 C20 71 24 113 42 147 L65 179 L35 239 Q12 280 25 326 Q40 373 89 397 L145 424 Q164 435 174 417 L186 392 Q191 381 205 381 L271 381 Q283 381 288 393 L300 417 Q309 435 328 423 C370 399 398 370 402 332 C410 287 390 244 368 208 L352 180 C380 147 398 96 399 38 Q399 20 389 31 L339 93 Q317 118 284 121 L273 63 Q272 54 262 54 L148 54 Q139 54 138 63 L128 120 Q95 118 72 91 Z",
@@ -160,7 +160,7 @@ export const aiPickguardShapes = [
     ],
   },
   {
-    id: "sg-small", label: "SG-style · small '61 guard", group: "SG & archtop guitars",
+    id: "sg-small", label: "SG-style · small '61 guard", group: "SG",
     note: "A small side guard beside the pickups. Its edge clearances are part of the outline, with no enclosed pickup openings.",
     width: 250, height: 410,
     edge: "M38 38 L75 38 L75 112 L29 112 L29 200 L77 200 L77 277 L30 277 L30 323 Q48 339 67 369 L83 395 Q92 408 105 393 C138 359 161 335 191 314 Q225 291 235 258 C247 222 229 198 204 178 Q173 153 164 129 C152 96 166 55 175 23 Q178 9 168 16 C144 45 122 57 100 54 L92 26 Q89 17 80 18 L45 23 Q35 24 38 38 Z",
@@ -169,7 +169,7 @@ export const aiPickguardShapes = [
     layouts: [{ id: "side-guard", label: "Side guard · pickups beside the edge", openings: [] }],
   },
   {
-    id: "les-paul", label: "Les Paul-style", group: "SG & archtop guitars",
+    id: "les-paul", label: "Les Paul-style", group: "Les Paul & ES",
     note: "The raised side guard sits beside the pickup rings; its notched edge is illustrative, not a measured fitting template.",
     width: 250, height: 370,
     edge: "M31 18 L81 18 L81 93 L27 93 L27 188 L83 188 L83 259 L29 259 L29 300 Q30 312 43 319 L119 356 Q130 362 141 351 L228 244 Q244 225 228 210 L128 112 Q107 92 101 71 L90 25 Q88 13 75 13 L39 13 Q31 13 31 18 Z",
@@ -178,7 +178,7 @@ export const aiPickguardShapes = [
     layouts: [{ id: "side-guard", label: "Side guard · pickups beside the edge", openings: [] }],
   },
   {
-    id: "es-335", label: "ES-335-style", group: "SG & archtop guitars",
+    id: "es-335", label: "ES-335-style", group: "Les Paul & ES",
     note: "A curved archtop side guard. The pickup clearances are open along its left edge; pickups remain outside the artwork.",
     width: 260, height: 420,
     edge: "M36 17 L81 17 L81 91 L31 91 L31 185 L84 185 L84 262 L32 262 L33 318 Q36 360 79 395 Q94 407 109 394 C137 365 151 326 181 297 Q218 262 239 235 C253 216 237 204 219 201 C179 193 153 174 133 149 C111 120 105 86 98 49 L93 25 Q91 13 79 13 L43 13 Q35 13 36 17 Z",
@@ -187,7 +187,7 @@ export const aiPickguardShapes = [
     layouts: [{ id: "side-guard", label: "Side guard · pickups beside the edge", openings: [] }],
   },
   {
-    id: "p-bass", label: "Precision Bass-style", group: "Bass guitars",
+    id: "p-bass", label: "Precision Bass-style", group: "Bass",
     note: "The staggered split-coil pickup passes through the guard. On typical PJ instruments, the bridge J pickup stays outside it.",
     width: 430, height: 500,
     edge: "M44 58 Q28 48 25 70 C22 112 35 161 25 213 C13 273 3 321 9 359 Q18 409 61 424 L89 435 L90 375 Q90 363 102 363 L233 363 Q245 363 245 376 L244 407 C269 444 310 484 354 492 Q395 500 416 473 C437 448 419 409 398 375 C368 326 343 290 348 248 C353 206 383 148 373 104 C365 64 341 33 319 15 Q308 5 306 24 C299 73 277 114 243 128 L189 110 L186 70 Q185 60 174 62 L111 73 Q99 75 94 65 Z",
@@ -200,7 +200,7 @@ export const aiPickguardShapes = [
     ],
   },
   {
-    id: "j-bass", label: "Jazz Bass-style", group: "Bass guitars",
+    id: "j-bass", label: "Jazz Bass-style", group: "Bass",
     note: "Only the neck J pickup passes through this guard. The bridge pickup and separate metal control plate sit outside it.",
     width: 400, height: 420,
     edge: "M48 54 Q30 46 27 67 C24 116 36 151 26 204 C12 265 5 306 15 341 Q26 376 59 393 L81 402 L84 347 Q85 334 99 334 L239 334 Q250 334 255 345 L278 389 Q285 403 298 394 L324 375 L307 345 L329 327 L349 350 L377 328 Q387 320 378 305 C358 273 340 245 347 213 C356 173 375 137 363 97 C353 65 332 36 312 19 Q301 10 299 29 C293 73 272 110 239 122 L185 107 L183 67 Q182 59 172 60 L109 70 Q97 72 92 62 Z",

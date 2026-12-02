@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { ChevronDown, Download, ImagePlus, LoaderCircle, RefreshCw, RotateCcw, Sparkles, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { DesignPackSamples } from "./DesignPackSamples";
+import { StudioPicker } from "./StudioPicker";
 import { EditorCanvas } from "@/components/pickguard/EditorCanvas";
-import { defaultArtworkPlacement, designStyles, designStyleGroups, type AiSession, type ArtworkPlacement, type DesignStyle, type PickupLayout } from "@/lib/ai/contracts";
+import { defaultArtworkPlacement, designStyles, type AiSession, type ArtworkPlacement, type DesignStyle, type PickupLayout } from "@/lib/ai/contracts";
 import { prepareUpload, readAiSession } from "@/lib/ai/client";
 import { getArtworkGuard } from "@/lib/ai/artwork";
 import { downloadDesignPack, getMockupDataUrl } from "@/lib/ai/designPack";
@@ -30,7 +31,6 @@ let savedSession: AiSession | null = null;
 const errorText = (error: unknown) => error instanceof Error ? error.message : "Something went wrong. Please try again.";
 const designName = (slot: number) => slot === 3 ? "Refined design" : `Design ${slot + 1}`;
 const noChange = () => {};
-const shapeGroups = [...new Set(aiPickguardShapes.map(shape => shape.group))];
 // EditorCanvas requires a template for its separate pattern-overlay mode. AI mode
 // passes design=null and draws only the generated transparent pickguard raster.
 const unusedPatternTemplate = getTemplateById("strat");
@@ -126,7 +126,6 @@ export function AiDesignStudio() {
   }, [hasPending, refresh]);
 
   const selected = session?.designs.find(design => design.id === draft.selectedId && design.status === "complete") ?? session?.designs.find(design => design.status === "complete");
-  const selectedStyle = designStyles.find(style => style.id === draft.style) ?? designStyles[0];
   const selectedShape = getAiPickguardShape(draft.shape);
   const previewUrl = selected?.previewUrl ?? selected?.imageUrl;
   const guardKey = `${selected?.id ?? ""}:${draft.shape}:${draft.layout}:${JSON.stringify(draft.placement)}`;
@@ -204,7 +203,39 @@ export function AiDesignStudio() {
           <h2 id="brief-title">Describe your design</h2>
           <fieldset disabled={Boolean(uploading)} className={styles.fields}>
             <label className={styles.label}>AI prompt<textarea className={styles.promptArea} maxLength={1200} rows={6} placeholder="Describe the pattern you want: midnight blue, gold Japanese waves, bold flowing lines…" value={draft.prompt} onChange={event => patch({ prompt: event.target.value })} /></label>
-            <label className={styles.label}><span className={styles.fieldHeading}>Style <small>{designStyles.length} options</small></span><span className={styles.select}><select aria-label="Style" aria-describedby="style-description" value={draft.style} onChange={event => patch({ style: event.target.value as DesignStyle })}>{designStyleGroups.map(group => <optgroup key={group} label={group}>{designStyles.filter(style => style.group === group).map(style => <option key={style.id} value={style.id}>{style.label}</option>)}</optgroup>)}</select><ChevronDown size={16} aria-hidden /></span><small id="style-description" className={styles.fieldHelp}>{selectedStyle.description}</small></label>
+            <StudioPicker<DesignStyle>
+              label="Style"
+              variant="style"
+              options={designStyles}
+              value={draft.style}
+              disabled={Boolean(uploading)}
+              onChange={style => patch({ style })}
+            />
+            <StudioPicker<PreviewShape>
+              label="Shape"
+              variant="shape"
+              options={aiPickguardShapes}
+              value={draft.shape}
+              disabled={Boolean(uploading)}
+              onChange={chooseShape}
+              renderIcon={shape => <ShapeSilhouette shape={shape} layout={draft.layout} />}
+            />
+            <label className={styles.label}>Pickups
+              <span className={styles.select}>
+                <select
+                  aria-label="Pickup layout"
+                  value={draft.layout}
+                  disabled={selectedShape.layouts.length === 1}
+                  onChange={event => {
+                    patch({ layout: normalizeAiPickupLayout(draft.shape, event.target.value) });
+                    setRenderedTransform(null);
+                  }}
+                >
+                  {selectedShape.layouts.map(layout => <option key={layout.id} value={layout.id}>{layout.label}</option>)}
+                </select>
+                <ChevronDown size={16} aria-hidden />
+              </span>
+            </label>
             <div className={styles.reference}>
               <input ref={refInput} className={styles.fileInput} type="file" accept="image/jpeg,image/png" aria-label="Upload optional artwork reference" onChange={event => { void upload(event.target.files?.[0], "reference"); event.currentTarget.value = ""; }} />
               {draft.reference ? <div className={styles.uploaded}><img src={draft.reference.dataUrl} alt="Your artwork reference" /><span><strong>Reference</strong><small>{draft.reference.name}</small></span><button type="button" aria-label="Remove artwork reference" onClick={() => patch({ reference: null })}><X size={18} /></button></div> : <button className={styles.referenceButton} type="button" onClick={() => refInput.current?.click()}><ImagePlus size={17} aria-hidden />{uploading === "reference" ? "Preparing…" : "Add reference"}<small>Optional</small></button>}
@@ -216,15 +247,6 @@ export function AiDesignStudio() {
             <p className={styles.limit}>$19 / design pack · Purchase required</p>
             <p className={styles.privacy}>Coming soon. No payment is taken today.</p>
           </div>
-          <details className={styles.styleGuide}><summary>Style guide <ChevronDown size={16} aria-hidden /></summary>{designStyleGroups.map(group => <div className={styles.styleGroup} key={group}><h3>{group}</h3>{designStyles.filter(style => style.group === group).map(style => <button type="button" key={style.id} aria-pressed={draft.style === style.id} disabled={Boolean(uploading)} onClick={() => patch({ style: style.id })}><strong>{style.label}</strong><span>{style.description}</span></button>)}</div>)}</details>
-          <details className={styles.modelOptions}>
-            <summary>Shape &amp; pickups <ChevronDown size={16} aria-hidden /></summary>
-            <div className={styles.shapeFields}>
-              <label className={styles.label}>Shape<span className={styles.select}><select aria-label="Preview shape" value={draft.shape} onChange={event => chooseShape(event.target.value as PreviewShape)}>{shapeGroups.map(group => <optgroup key={group} label={group}>{aiPickguardShapes.filter(shape => shape.group === group).map(shape => <option key={shape.id} value={shape.id}>{shape.label}</option>)}</optgroup>)}</select><ChevronDown size={16} aria-hidden /></span></label>
-              <label className={styles.label}>Pickups<span className={styles.select}><select aria-label="Pickup layout" aria-describedby="shape-description" value={draft.layout} disabled={selectedShape.layouts.length === 1} onChange={event => { patch({ layout: normalizeAiPickupLayout(draft.shape, event.target.value) }); setRenderedTransform(null); }}>{selectedShape.layouts.map(layout => <option key={layout.id} value={layout.id}>{layout.label}</option>)}</select><ChevronDown size={16} aria-hidden /></span></label>
-            </div>
-            <details className={styles.shapeGuide}><summary>Shape guide <ChevronDown size={16} aria-hidden /></summary><p id="shape-description" className={styles.shapeNote}>{selectedShape.note}</p><div className={styles.shapeGallery}>{aiPickguardShapes.map(shape => <button type="button" key={shape.id} aria-pressed={draft.shape === shape.id} onClick={() => chooseShape(shape.id)}><ShapeSilhouette shape={shape.id} /><span>{shape.label}</span></button>)}</div></details>
-          </details>
         </aside>
 
         <div className={styles.canvasArea}>
@@ -301,14 +323,14 @@ export function AiDesignStudio() {
 }
 
 
-function ShapeSilhouette({ shape }: { shape: PreviewShape }) {
+function ShapeSilhouette({ shape, layout }: { shape: PreviewShape; layout: PickupLayout }) {
   const spec = getAiPickguardShape(shape);
-  const layout = getAiPickupLayout(shape, spec.defaultLayout);
-  const maskId = `shape-guide-${shape}`;
+  const pickup = getAiPickupLayout(shape, layout);
+  const maskId = useId();
   return <svg viewBox={`0 0 ${spec.width} ${spec.height}`} aria-hidden="true">
     <defs><mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width={spec.width} height={spec.height}>
       <path d={spec.edge} fill="white" />
-      {layout.openings.map(([x, y, width, height, rotation = 0, radius = Math.min(12, height / 2)], index) => <rect key={index} x={x} y={y} width={width} height={height} rx={radius} fill="black" transform={`rotate(${rotation} ${x + width / 2} ${y + height / 2})`} />)}
+      {pickup.openings.map(([x, y, width, height, rotation = 0, radius = Math.min(12, height / 2)], index) => <rect key={index} x={x} y={y} width={width} height={height} rx={radius} fill="black" transform={`rotate(${rotation} ${x + width / 2} ${y + height / 2})`} />)}
       {spec.controls.map(([x, y, radius], index) => <circle key={`control-${index}`} cx={x} cy={y} r={radius} fill="black" />)}
       {spec.screws.map(([x, y], index) => <circle key={`screw-${index}`} cx={x} cy={y} r={2.25} fill="black" />)}
     </mask></defs>

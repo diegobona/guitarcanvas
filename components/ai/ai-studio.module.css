@@ -1,9 +1,6 @@
 .page { width: min(calc(100% - 48px), 1240px); margin: 0 auto; padding: 24px 0 32px; }
 .sampleJump { color: var(--accent); font-size: .875rem; text-underline-offset: 4px; text-decoration: underline; }
-.modelOptions { margin-top: 12px; }
-.modelOptions > summary, .yourFiles > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; list-style: none; color: var(--accent); font-size: .8125rem; font-weight: 600; }
-.modelOptions .shapeFields { grid-template-columns: minmax(0,1fr); margin-top: 14px; }
-.modelOptions .shapeGallery { grid-template-columns: repeat(3, minmax(0,1fr)); }
+.yourFiles > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; list-style: none; color: var(--accent); font-size: .8125rem; font-weight: 600; }
 .yourFiles { margin-top: 24px; border-block-start: 1px solid var(--line); }
 .yourFiles > summary { min-height: 48px; font-size: .9375rem; }
 .savedFilesBody { padding-block: 6px 12px; }
@@ -47,23 +44,10 @@
 .select { position: relative; display: block; min-width: 0; }
 .select select { display: block; appearance: none; width: 100%; max-width: 100%; min-height: 42px; padding: 9px 32px 9px 11px; overflow: hidden; border: 1px solid #bdc7bb; border-radius: 7px; background: #fffef9; color: var(--ink); font-size: .9375rem; font-weight: 400; text-overflow: ellipsis; }
 .select > svg { position: absolute; top: 13px; right: 10px; color: var(--accent); pointer-events: none; }
-.fieldHeading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.fieldHeading small { color: var(--muted); font-size: .6875rem; font-weight: 400; white-space: nowrap; }
-.fieldHelp { color: var(--muted); font-size: .75rem; font-weight: 400; line-height: 1.4; }
-.styleGuide { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
-.styleGuide[open] { max-height: 320px; padding-right: 6px; overflow-y: auto; overscroll-behavior: contain; }
-.styleGuide summary, .shapeGuide summary, .savedBrief summary, .refine summary { display: flex; align-items: center; justify-content: space-between; gap: 9px; list-style: none; color: var(--accent); font-size: .8125rem; font-weight: 600; line-height: 1.4; cursor: pointer; }
+.savedBrief summary, .refine summary { display: flex; align-items: center; justify-content: space-between; gap: 9px; list-style: none; color: var(--accent); font-size: .8125rem; font-weight: 600; line-height: 1.4; cursor: pointer; }
 .page summary::-webkit-details-marker { display: none; }
 .page details[open] > summary > svg { transform: rotate(180deg); }
 .page summary > svg { flex: none; }
-.styleGuide > p { margin: 10px 0 0; color: var(--muted); font-size: .75rem; line-height: 1.5; }
-.styleGroup h3 { margin: 15px 0 5px; color: var(--muted); font-size: .75rem; font-weight: 650; }
-.styleGroup button { display: grid; gap: 3px; width: 100%; padding: 8px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--ink); text-align: left; }
-.styleGroup button strong { font-size: .8125rem; font-weight: 600; }
-.styleGroup button span { color: var(--muted); font-size: .75rem; line-height: 1.4; }
-.styleGroup button[aria-pressed=true] { border-color: #bdcbb4; background: #e9efe3; }
-.styleGroup button:hover:not(:disabled) { background: #eff3e9; }
-.styleGroup button:disabled { opacity: 1; cursor: default; }
 .example, .textButton, .refresh, .changePhoto { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: transparent; color: var(--accent); font-size: .8125rem; font-weight: 500; line-height: 1.5; text-align: left; }
 .example { justify-self: start; margin-top: -7px; text-decoration: underline; text-underline-offset: 3px; }
 .textButton:hover, .refresh:hover, .changePhoto:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -97,17 +81,6 @@
 .secondary:hover:not(:disabled) { background: #e9efe3; }
 .primary svg, .secondary svg { flex: none; }
 .canvasArea { min-width: 0; scroll-margin-top: 20px; }
-.shapeFields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-bottom: 9px; }
-.shapeFields .label { font-size: .8125rem; }
-.shapeGuide { margin: 0 0 12px; }
-.shapeGuide > summary { justify-content: flex-start; font-size: .75rem; font-weight: 500; }
-.shapeNote { margin: 9px 0 0; color: var(--muted); font-size: .75rem; line-height: 1.5; }
-.shapeGallery { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; padding-top: 11px; }
-.shapeGallery button { display: grid; justify-items: center; gap: 7px; min-width: 0; padding: 10px 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: #fafbf4; color: #365a47; }
-.shapeGallery button[aria-pressed=true] { border-color: var(--accent); background: #e7eedf; box-shadow: 0 0 0 1px var(--accent); }
-.shapeGallery button:hover { border-color: var(--accent); }
-.shapeGallery svg { width: 100%; height: 72px; }
-.shapeGallery span { font-size: .6875rem; line-height: 1.35; text-align: center; overflow-wrap: anywhere; }
 .preview { --stage-height: clamp(320px, 35vw, 440px); position: relative; min-width: 0; overflow: hidden; border: 1px solid #ccd3c6; border-radius: 10px; background: #e9e7da; }
 .previewToolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; border-bottom: 1px solid #d5dacc; background: #f9faf3; }
 .previewToolbar > span { color: var(--muted); font-size: .75rem; }
@@ -180,9 +153,6 @@
 @media (max-width: 1050px) {
   .workspace { grid-template-columns: 310px minmax(0, 1fr); gap: 20px; }
   .brief { padding: 17px; }
-  .shapeGallery { gap: 6px; }
-  .shapeGallery svg { height: 62px; }
-  .shapeGallery button { padding-inline: 4px; }
   .downloadBar { gap: 12px; }
 }
 @media (max-width: 800px) {
@@ -191,8 +161,6 @@
   .brief { position: static; padding: 18px; }
   .intro { gap: 14px; }
   .introMeta { gap: 8px; }
-  .shapeGallery { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .shapeGallery svg { height: 72px; }
   .preview { --stage-height: 360px; }
 }
 @media (max-width: 560px) {
@@ -202,7 +170,6 @@
   .introMeta { justify-content: flex-start; gap: 10px; }
   .brief { padding: 16px; }
   .label textarea.promptArea { min-height: 160px; }
-  .shapeFields { grid-template-columns: minmax(0, 1fr); gap: 9px; }
   .select select, .label textarea { font-size: 1rem; }
   .previewToolbar { gap: 7px; padding: 8px; }
   .previewToolbar > span { display: none; }
