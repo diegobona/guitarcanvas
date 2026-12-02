@@ -6,7 +6,9 @@ The existing static Next.js site remains on Cloudflare Pages. Pages Functions un
 
 The adapter follows AiBodyEditor's current image gateway: `https://api.tu-zi.com/v1beta/models/nano-banana-2:generateContent`, `Authorization: Bearer`, and `imageConfig.imageSize = 4K`. Each concept is a separate synchronous request. The selected artwork is supplied as Gemini `inlineData` for a revision. There are no automatic paid retries. The provider may return varying pixel dimensions; downloads preserve the actual source image.
 
-The brief and optional artwork reference go to this image service. The user's guitar photo stays in the browser and is composited locally. The model generates flat artwork; deterministic canvas code clips it into illustrative Strat/Tele shapes. Shapes, openings and exports are visual references, not verified manufacturing templates.
+The brief and optional artwork reference go to this image service. The user's guitar photo stays in the browser and is composited locally. The model generates flat artwork; deterministic canvas code clips it into the illustrative guitar and bass shapes in `lib/ai/pickguardOptions.ts`. Each shape offers compatible pickup openings, with a safe default when switching families. Changing a shape or layout reuses the artwork and makes no AI generation request. Shapes, openings and exports are visual references, not verified manufacturing templates.
+
+The studio offers 25 grouped creative directions and 15 distinct illustrative shapes, including Tele variants, offset guitars, small side guards and basses. Style presets contribute semantic instructions to generation; users can override colors and motifs in their brief. The style guide remains readable after a session starts, while the original style and brief stay locked to that session. See `docs/research/2026-12-02-pickguard-options.md` for primary-source research and routing distinctions. The original free finish visualizer retains its existing Strat/Tele options.
 
 ## Trial and storage
 

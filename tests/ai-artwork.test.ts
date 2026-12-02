@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { unzipSync, strFromU8 } from "fflate";
 import { getArtworkPickupOpenings, getArtworkRenderPlan, normalizeArtworkPlacement } from "../lib/ai/artwork";
-import { buildDesignPack, buildDesignReferencePdf, decodeImageDataUrl, type PreparedDesignPack } from "../lib/ai/designPack";
+import { buildDesignPack, buildDesignPackReadme, buildDesignReferencePdf, decodeImageDataUrl, type PreparedDesignPack } from "../lib/ai/designPack";
+import { aiPickguardShapes } from "../lib/ai/pickguardOptions";
 
 const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGNU97ZmwAaYsIoOWgkAjMIAvd+Y62gAAAAASUVORK5CYII=";
 const input: PreparedDesignPack = {
@@ -60,6 +61,19 @@ describe("AI artwork placement", () => {
 });
 
 describe("AI design pack files", () => {
+  it("includes the chosen guitar or bass family and full pickup labels in the maker's reference", () => {
+    for (const shape of aiPickguardShapes) {
+      for (const layout of shape.layouts) {
+        const readme = buildDesignPackReadme({ ...input, shape: shape.id, layout: layout.id, style: "cosmic" });
+        assert.ok(readme.includes(`Visual shape: ${shape.label}`));
+        assert.ok(readme.includes(`Pickup layout: ${layout.label}`));
+        assert.ok(readme.includes(shape.note));
+        assert.match(readme, /Style: Cosmic & nebula/);
+        assert.match(readme, /not 1:1 fit-check templates/);
+      }
+    }
+  });
+
   it("packages the standalone source unchanged with a two-page PDF and UTF-8 instructions", async () => {
     const files = unzipSync(await buildDesignPack(input));
     assert.deepEqual(Object.keys(files).sort(), ["README.txt", "design-reference.pdf", "final-artwork.png", "pickguard-visual.png"].sort());

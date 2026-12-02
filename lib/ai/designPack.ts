@@ -1,6 +1,7 @@
 import { getStickerBaseSize, type RenderedStickerTransform, type StickerTransform, type UploadedPhoto } from "../pickguard/geometry";
 import { loadArtworkImage, normalizeArtworkPlacement } from "./artwork";
-import type { ArtworkPlacement } from "./contracts";
+import { designStyles, type ArtworkPlacement } from "./contracts";
+import { aiPickguardShapes } from "./pickguardOptions";
 
 export type DesignPackDetails = {
   prompt: string;
@@ -39,13 +40,15 @@ export function decodeImageDataUrl(dataUrl: string): Uint8Array {
 
 export function buildDesignPackReadme(input: PreparedDesignPack): string {
   const placement = normalizeArtworkPlacement(input.placement);
+  const labels = designPackLabels(input);
   return [
     "GUITARCANVAS - AI PICKGUARD DESIGN PACK",
     "",
     `Design: ${input.designId}`,
-    `Style: ${input.style}`,
-    `Visual shape: ${input.shape}`,
-    `Pickup layout: ${input.layout.toUpperCase()}`,
+    `Style: ${labels.style}`,
+    `Visual shape: ${labels.shape}`,
+    `Pickup layout: ${labels.layout}`,
+    ...(labels.note ? [`Shape notes: ${labels.note}`] : []),
     `Original artwork: ${input.artwork.width} x ${input.artwork.height} pixels`,
     "",
     "YOUR IDEA",
@@ -66,7 +69,7 @@ export function buildDesignPackReadme(input: PreparedDesignPack): string {
     "",
     "USING YOUR DESIGN",
     "The PDF and transparent crop are visual references, not 1:1 fit-check templates, cutting paths, or drilling guides.",
-    "These illustrative Strat/Tele shapes do not establish compatibility with a particular guitar model or year.",
+    "These illustrative guitar and bass shapes do not establish compatibility with a particular instrument model or year.",
     "Before producing a sticker or a physical guard, ask your chosen maker to confirm the exact outline, hole positions, dimensions, bleed, color profile, resolution and file requirements.",
     "Give the maker final-artwork.png as the artwork source, plus the mockup and PDF to explain the intended placement.",
     "No physical pickguard, printing or manufacturing service is included.",
@@ -76,12 +79,24 @@ export function buildDesignPackReadme(input: PreparedDesignPack): string {
   ].join("\n");
 }
 
+function designPackLabels(input: DesignPackDetails) {
+  const shape = aiPickguardShapes.find(shape => shape.id === input.shape);
+  return {
+    style: designStyles.find(style => style.id === input.style)?.label ?? input.style,
+    shape: shape?.label ?? input.shape,
+    layout: shape?.layouts.find(layout => layout.id === input.layout)?.label ?? input.layout,
+    note: shape?.note,
+  };
+}
+
 function pdfLabel(value: string, fallback: string) {
-  return /^[\x20-\x7E]*$/.test(value) ? value : fallback;
+  const ascii = value.replace(/[‘’]/g, "'").replace(/[–—]/g, "-").replace(/·/g, "/");
+  return /^[\x20-\x7E]*$/.test(ascii) ? ascii : fallback;
 }
 
 export async function buildDesignReferencePdf(input: PreparedDesignPack): Promise<Uint8Array> {
   const { jsPDF } = await import("jspdf");
+  const labels = designPackLabels(input);
   const pdf = new jsPDF({ unit: "mm", format: "a4", compress: true });
   pdf.setProperties({ title: "GuitarCanvas AI design reference", subject: "Visual design and placement reference", author: "GuitarCanvas", creator: "GuitarCanvas" });
 
@@ -121,12 +136,12 @@ export async function buildDesignReferencePdf(input: PreparedDesignPack): Promis
   header("Your final artwork", "AI-generated artwork. The original PNG is included separately in this pack.");
   imageInBox(input.artworkPreview ?? input.artwork, 57, 174);
   note(`Original artwork: ${input.artwork.width} x ${input.artwork.height} pixels.`, 241);
-  const style = pdfLabel(input.style, "Custom direction").slice(0, 60);
+  const style = pdfLabel(labels.style, "Custom direction").slice(0, 60);
   note(`Style: ${style}. Your full prompt${input.revision ? " and revision request are" : " is"} saved in README.txt.`, 248);
   note("Use the original PNG when sharing the design with a maker. This PDF is sized to the page for convenient viewing.", 260);
 
   pdf.addPage();
-  header("Pickguard placement", `${pdfLabel(input.shape, "Custom").slice(0, 30)} visual shape / ${pdfLabel(input.layout, "custom").toUpperCase().slice(0, 20)} pickup layout`);
+  header("Pickguard placement", `${pdfLabel(labels.shape, "Custom visual shape")} / ${pdfLabel(labels.layout, "Custom pickup layout")}`);
   imageInBox(input.guardPreview ?? input.guard, 57, 174);
   const placement = normalizeArtworkPlacement(input.placement);
   note(`Artwork zoom: ${placement.scale.toFixed(2)}x. Rotation: ${placement.rotation.toFixed(0)} degrees.`, 241);

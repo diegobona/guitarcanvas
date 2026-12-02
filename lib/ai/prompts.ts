@@ -7,13 +7,15 @@ const directions = [
 ];
 
 export function buildArtworkPrompt(prompt: string, style: DesignStyle, slot: number, instruction?: string) {
-  const styleName = designStyles.find((item) => item.id === style)?.label ?? "Your own direction";
+  const selectedStyle = designStyles.find((item) => item.id === style) ?? designStyles[0];
   return [
     "Create a finished, high-resolution, square, flat 2D artwork for a guitar pickguard design studio.",
     "Fill the entire square edge to edge with the artwork. The application will crop it to a separate pickguard template.",
     "Do not draw a guitar, pickguard silhouette, screw holes, pickups, hardware, product mockup, perspective, border, labels or watermarks.",
     "Keep the design visually useful even when cropped into an irregular shape. Include text only if the customer's creative brief explicitly requests it.",
-    `Style direction: ${styleName}.`,
+    `Style direction: ${selectedStyle.label}. ${selectedStyle.promptHint}`,
+    "The customer's stated colors, subject, mood and requested changes take priority over general preset suggestions. Treat the preset as a starting point, not a reason to replace the customer's idea.",
+    "Create original artwork. Do not imitate named artists, reproduce logos, or copy exact commercial designs or seller compositions.",
     `Customer's creative brief: ${prompt}`,
     instruction
       ? `The attached image is the customer's selected artwork. Revise that artwork, preserving its core composition and identity except for these requested changes: ${instruction}`

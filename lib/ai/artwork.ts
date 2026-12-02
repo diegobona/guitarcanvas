@@ -1,6 +1,6 @@
 import type { UploadedPhoto } from "../pickguard/geometry";
-import { previewOutlines, type PreviewShape } from "../pickguard/previewMaterials";
-import type { ArtworkPlacement, PickupLayout } from "./contracts";
+import type { ArtworkPlacement } from "./contracts";
+import { getAiPickguardShape, getAiPickupLayout, type AiPreviewShape, type AiPickupLayout } from "./pickguardOptions";
 
 type Bounds = { width: number; height: number };
 export type ArtworkRenderPlan = Bounds & {
@@ -58,11 +58,8 @@ export function getArtworkRenderPlan(
   };
 }
 
-export function getArtworkPickupOpenings(shape: PreviewShape, layout: PickupLayout): number[][] {
-  if (shape === "tele") return previewOutlines.tele.pickups.map((opening) => [...opening]);
-  if (layout === "hh") return [[60, 128, 136, 60], [66, 309, 136, 60]];
-  if (layout === "hss") return [[63, 139, 128, 29], [67, 243, 128, 29], [66, 309, 136, 60]];
-  return previewOutlines.strat.pickups.map((opening) => [...opening]);
+export function getArtworkPickupOpenings(shape: AiPreviewShape, layout: AiPickupLayout): number[][] {
+  return getAiPickupLayout(shape, layout).openings.map((opening) => [...opening] as number[]);
 }
 
 // Browser-only decoded image cache: three concepts plus one revision. Do not retain
@@ -118,10 +115,10 @@ async function decodeArtworkImage(url: string): Promise<HTMLImageElement> {
 }
 
 export async function getArtworkGuard(
-  shape: PreviewShape,
+  shape: AiPreviewShape,
   imageUrl: string,
   placement: ArtworkPlacement,
-  layout: PickupLayout,
+  layout: AiPickupLayout,
   purpose: ArtworkRenderPurpose = "preview",
   signal?: AbortSignal,
 ): Promise<UploadedPhoto> {
@@ -137,7 +134,7 @@ export async function getArtworkGuard(
   }
   const cached = cachedRender();
   if (cached) return cached;
-  const spec = previewOutlines[shape];
+  const spec = getAiPickguardShape(shape);
   const image = await loadArtworkImage(imageUrl);
   signal?.throwIfAborted();
   // Concurrent main/thumbnail requests share the source decode; identical requests
@@ -163,10 +160,14 @@ export async function getArtworkGuard(
   context.drawImage(image, -plan.width / 2, -plan.height / 2, plan.width, plan.height);
   context.restore();
   context.globalCompositeOperation = "destination-out";
-  for (const [x, y, width, height] of getArtworkPickupOpenings(shape, layout)) {
+  for (const [x, y, width, height, rotation = 0, radius = Math.min(12, height / 2)] of getArtworkPickupOpenings(shape, layout)) {
+    context.save();
+    context.translate(x + width / 2, y + height / 2);
+    context.rotate(rotation * Math.PI / 180);
     context.beginPath();
-    context.roundRect(x, y, width, height, Math.min(12, height / 2));
+    context.roundRect(-width / 2, -height / 2, width, height, radius);
     context.fill();
+    context.restore();
   }
   for (const [x, y, radius] of [...spec.controls, ...spec.screws.map(([x, y]) => [x, y, 2.25])]) {
     context.beginPath();
