@@ -72,12 +72,14 @@ body {
   .site-footer nav { justify-content: start; }
   .studio-jump { display: none; }
 }
-@media (max-width: 480px) {
+@media (max-width: 640px) {
   .site-header-inner { min-height: 60px; }
   .site-header .preview-nav-link { display: none; }
   .site-header nav { gap: 12px; font-size: .8rem; }
   .site-header .pack-nav-link { padding: 8px 10px; gap: 3px; }
   .brand-wordmark { font-size: 1.12rem; gap: 7px; }
   .brand-pick { width: 20px; height: 23px; }
+}
+@media (max-width: 480px) {
   .studio-intro p { font-size: .93rem; }
 }
