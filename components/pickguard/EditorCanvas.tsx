@@ -49,6 +49,14 @@ type DragState = {
   startTransform: PickguardTransform;
 };
 
+type ResizeState = {
+  pointerId: number;
+  centerX: number;
+  centerY: number;
+  startDistance: number;
+  startTransform: StickerTransform;
+};
+
 type StringDragState = {
   pointerId: number;
   handle: "start" | "end";
@@ -71,8 +79,10 @@ export function EditorCanvas({
   const stageRef = useRef<HTMLDivElement | null>(null);
   const stickerOverlayRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<DragState | null>(null);
+  const resizeRef = useRef<ResizeState | null>(null);
   const stringDragRef = useRef<StringDragState | null>(null);
   const [stageSize, setStageSize] = useState({ width: 900, height: 900 });
+  const [interacting, setInteracting] = useState(false);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -182,6 +192,7 @@ export function EditorCanvas({
   function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     if (!photo) return;
     event.currentTarget.setPointerCapture(event.pointerId);
+    setInteracting(true);
     dragRef.current = {
       pointerId: event.pointerId,
       startClientX: event.clientX,
@@ -193,12 +204,53 @@ export function EditorCanvas({
   function handleStickerPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     if (!photo) return;
     event.currentTarget.setPointerCapture(event.pointerId);
+    setInteracting(true);
     dragRef.current = {
       pointerId: event.pointerId,
       startClientX: event.clientX,
       startClientY: event.clientY,
       startTransform: stickerTransform,
     };
+  }
+
+  function handleCornerPointerDown(event: ReactPointerEvent<HTMLSpanElement>) {
+    const stage = stageRef.current;
+    if (!photo || !stage || !photoFrame) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const rect = stage.getBoundingClientRect();
+    const centerX = rect.left + photoFrame.x + stickerTransform.x * ratio;
+    const centerY = rect.top + photoFrame.y + stickerTransform.y * ratio;
+    const startDistance = Math.max(12, Math.hypot(event.clientX - centerX, event.clientY - centerY));
+    setInteracting(true);
+    resizeRef.current = {
+      pointerId: event.pointerId,
+      centerX,
+      centerY,
+      startDistance,
+      startTransform: stickerTransform,
+    };
+  }
+
+  function handleCornerPointerMove(event: ReactPointerEvent<HTMLSpanElement>) {
+    const resize = resizeRef.current;
+    if (!photo || !resize || resize.pointerId !== event.pointerId) return;
+    event.stopPropagation();
+    const maxScale = stickerBase ? Math.max(2.5, photo.width / stickerBase.width) : 2.5;
+    const currentDistance = Math.hypot(event.clientX - resize.centerX, event.clientY - resize.centerY);
+    const nextScale = clamp(resize.startTransform.scale * (currentDistance / resize.startDistance), 0.35, maxScale);
+    onStickerTransformChange({
+      ...resize.startTransform,
+      scale: Math.round(nextScale * 100) / 100,
+    });
+  }
+
+  function stopCornerResize(event: ReactPointerEvent<HTMLSpanElement>) {
+    if (resizeRef.current?.pointerId === event.pointerId) {
+      resizeRef.current = null;
+      setInteracting(false);
+    }
   }
 
   function handlePointerMove(event: ReactPointerEvent<HTMLDivElement>) {
@@ -230,6 +282,7 @@ export function EditorCanvas({
   function stopDrag(event: ReactPointerEvent<HTMLDivElement>) {
     if (dragRef.current?.pointerId === event.pointerId) {
       dragRef.current = null;
+      setInteracting(false);
     }
   }
 
@@ -300,6 +353,7 @@ export function EditorCanvas({
             {pickguardPhoto && stickerBase && photoFrame ? (
               <div
                 className="pickguard-photo-overlay"
+                data-interacting={interacting ? "true" : undefined}
                 ref={stickerOverlayRef}
                 role="button"
                 aria-label="Move pickguard with the arrow keys"
@@ -354,15 +408,36 @@ export function EditorCanvas({
                     src={design.imageDataUrl}
                   />
                 ) : null}
-                <span className="transform-handle handle-nw" />
-                <span className="transform-handle handle-ne" />
-                <span className="transform-handle handle-sw" />
-                <span className="transform-handle handle-se" />
+                <span
+                  aria-hidden="true"
+                  className="pickguard-sheen"
+                  style={{
+                    WebkitMaskImage: `url(${pickguardPhoto.dataUrl})`,
+                    WebkitMaskPosition: "center",
+                    WebkitMaskRepeat: "no-repeat",
+                    WebkitMaskSize: "100% 100%",
+                    maskImage: `url(${pickguardPhoto.dataUrl})`,
+                    maskPosition: "center",
+                    maskRepeat: "no-repeat",
+                    maskSize: "100% 100%",
+                  }}
+                />
+                {(["nw", "ne", "sw", "se"] as const).map((corner) => (
+                  <span
+                    key={corner}
+                    className={`transform-handle handle-${corner}`}
+                    onPointerDown={handleCornerPointerDown}
+                    onPointerMove={handleCornerPointerMove}
+                    onPointerUp={stopCornerResize}
+                    onPointerCancel={stopCornerResize}
+                  />
+                ))}
               </div>
             ) : null}
             {design && base && !pickguardPhoto && photoFrame ? (
               <div
                 className="pickguard-overlay"
+                data-interacting={interacting ? "true" : undefined}
                 role="button"
                 tabIndex={0}
                 style={{
@@ -410,10 +485,30 @@ export function EditorCanvas({
                     />
                   ))}
                 </svg>
-                <span className="transform-handle handle-nw" />
-                <span className="transform-handle handle-ne" />
-                <span className="transform-handle handle-sw" />
-                <span className="transform-handle handle-se" />
+                <span
+                  aria-hidden="true"
+                  className="pickguard-sheen"
+                  style={{
+                    WebkitMaskImage: `url(${pickguardPhoto.dataUrl})`,
+                    WebkitMaskPosition: "center",
+                    WebkitMaskRepeat: "no-repeat",
+                    WebkitMaskSize: "100% 100%",
+                    maskImage: `url(${pickguardPhoto.dataUrl})`,
+                    maskPosition: "center",
+                    maskRepeat: "no-repeat",
+                    maskSize: "100% 100%",
+                  }}
+                />
+                {(["nw", "ne", "sw", "se"] as const).map((corner) => (
+                  <span
+                    key={corner}
+                    className={`transform-handle handle-${corner}`}
+                    onPointerDown={handleCornerPointerDown}
+                    onPointerMove={handleCornerPointerMove}
+                    onPointerUp={stopCornerResize}
+                    onPointerCancel={stopCornerResize}
+                  />
+                ))}
               </div>
             ) : null}
             {pickguardPhoto && stringOverlay?.enabled && photoFrame ? (
@@ -447,6 +542,10 @@ export function EditorCanvas({
             step="0.01"
             type="range"
             value={pickguardPhoto ? stickerTransform.scale : transform.scale}
+            onPointerDown={() => setInteracting(true)}
+            onPointerUp={() => setInteracting(false)}
+            onPointerCancel={() => setInteracting(false)}
+            onBlur={() => setInteracting(false)}
             onChange={(event) =>
               onStickerTransformChange({
                 ...stickerTransform,
@@ -464,6 +563,10 @@ export function EditorCanvas({
             step="1"
             type="range"
             value={pickguardPhoto ? stickerTransform.rotation : transform.rotation}
+            onPointerDown={() => setInteracting(true)}
+            onPointerUp={() => setInteracting(false)}
+            onPointerCancel={() => setInteracting(false)}
+            onBlur={() => setInteracting(false)}
             onChange={(event) =>
               onStickerTransformChange({
                 ...stickerTransform,

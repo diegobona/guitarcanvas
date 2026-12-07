@@ -66,7 +66,7 @@ export function getArtworkPickupOpenings(shape: AiPreviewShape, layout: AiPickup
 // uploaded guitar/data URLs here, and keep the full-resolution image count bounded.
 const decodedArtwork = new Map<string, Promise<HTMLImageElement>>();
 const renderedArtwork = new Map<string, UploadedPhoto>();
-export type ArtworkRenderPurpose = "preview" | "thumbnail" | "export";
+export type ArtworkRenderPurpose = "preview" | "mockup" | "thumbnail" | "export";
 
 export function loadArtworkImage(url: string): Promise<HTMLImageElement> {
   if (url.startsWith("data:") || url.startsWith("blob:")) return decodeArtworkImage(url);
@@ -169,7 +169,11 @@ export async function getArtworkGuard(
     context.fill();
     context.restore();
   }
-  for (const [x, y, radius] of [...spec.controls, ...spec.screws.map(([x, y]) => [x, y, 2.25])]) {
+  const controlScale = purpose === "mockup" ? 2.2 : 1;
+  for (const [x, y, radius] of [
+    ...spec.controls.map(([cx, cy, cr]) => [cx, cy, Math.max(cr * controlScale, purpose === "mockup" ? 20 : cr)]),
+    ...spec.screws.map(([sx, sy]) => [sx, sy, 2.25]),
+  ]) {
     context.beginPath();
     context.arc(x, y, radius, 0, Math.PI * 2);
     context.fill();

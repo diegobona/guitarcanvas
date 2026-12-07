@@ -251,6 +251,9 @@ export async function getMockupDataUrl({ photo, guard, stickerTransform }: {
   context.translate(stickerTransform.x, stickerTransform.y);
   context.rotate(stickerTransform.rotation * Math.PI / 180);
   context.scale(stickerTransform.scale, stickerTransform.scale);
+  context.shadowColor = "rgba(15, 23, 20, 0.28)";
+  context.shadowBlur = Math.max(4, photo.width * 0.006);
+  context.shadowOffsetY = Math.max(2, photo.height * 0.0025);
   context.drawImage(guardImage, -base.width / 2, -base.height / 2, base.width, base.height);
   context.restore();
   return canvas.toDataURL("image/jpeg", 0.94);
