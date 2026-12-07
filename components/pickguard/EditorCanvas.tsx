@@ -1,6 +1,6 @@
 "use client";
 
-import { Crop, Minus, Plus, RotateCcw } from "lucide-react";
+import { Crop, RotateCcw, ZoomIn } from "lucide-react";
 import {
   type PointerEvent as ReactPointerEvent,
   useEffect,
@@ -634,14 +634,19 @@ export function EditorCanvas({
             ) : null}
             </div>
             <div className="zoom-hud" role="group" aria-label="Zoom guitar photo">
-              <button type="button" aria-label="Zoom out" disabled={viewZoom <= 1} onClick={() => updateZoom(viewZoom - 0.5)}>
-                <Minus size={14} aria-hidden />
-              </button>
-              <button type="button" className="zoom-level" aria-label="Reset zoom" onClick={() => updateZoom(1)}>
+              <ZoomIn size={14} className="zoom-icon" aria-hidden />
+              <input
+                aria-label="Zoom guitar photo"
+                className="zoom-slider"
+                max="3"
+                min="1"
+                step="0.01"
+                type="range"
+                value={viewZoom}
+                onChange={(event) => updateZoom(Number(event.target.value))}
+              />
+              <button type="button" className="zoom-level" aria-label="Reset zoom" title="Reset zoom" onClick={() => updateZoom(1)}>
                 {Math.round(viewZoom * 100)}%
-              </button>
-              <button type="button" aria-label="Zoom in" disabled={viewZoom >= 3} onClick={() => updateZoom(viewZoom + 0.5)}>
-                <Plus size={14} aria-hidden />
               </button>
               {viewZoom > 1 && onPhotoChange && (
                 <button type="button" className="crop-view-btn" disabled={cropping} onClick={() => void cropToCurrentView()}>

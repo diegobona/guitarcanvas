@@ -1,9 +1,11 @@
 import type { StickerTransform, UploadedPhoto } from "@/lib/pickguard/geometry";
-import type { AiPreviewShape } from "./pickguardOptions";
+import type { AiPickupLayout, AiPreviewShape } from "./pickguardOptions";
 
 export type SampleGuitar = {
   id: string;
   label: string;
+  shape: AiPreviewShape;
+  layout: AiPickupLayout;
   photo: UploadedPhoto;
   defaultTransform: StickerTransform;
 };
@@ -12,6 +14,8 @@ export const sampleGuitars: readonly SampleGuitar[] = [
   {
     id: "strat-sunburst",
     label: "Strat · Sunburst",
+    shape: "strat",
+    layout: "hss",
     photo: {
       dataUrl: "/images/sample-guitars/strat-sunburst.jpg",
       name: "sample-strat-sunburst.jpg",
@@ -23,6 +27,8 @@ export const sampleGuitars: readonly SampleGuitar[] = [
   {
     id: "strat-white",
     label: "Strat · White",
+    shape: "strat",
+    layout: "sss",
     photo: {
       dataUrl: "/images/sample-guitars/strat-white.jpg",
       name: "sample-strat-white.jpg",
@@ -34,6 +40,8 @@ export const sampleGuitars: readonly SampleGuitar[] = [
   {
     id: "tele-butterscotch",
     label: "Tele · Blonde",
+    shape: "tele",
+    layout: "tele",
     photo: {
       dataUrl: "/images/sample-guitars/tele-butterscotch.jpg",
       name: "sample-tele-butterscotch.jpg",
@@ -45,6 +53,8 @@ export const sampleGuitars: readonly SampleGuitar[] = [
   {
     id: "sg-cherry",
     label: "SG · Cherry",
+    shape: "sg-full",
+    layout: "hh",
     photo: {
       dataUrl: "/images/sample-guitars/sg-cherry.jpg",
       name: "sample-sg-cherry.jpg",
@@ -56,6 +66,8 @@ export const sampleGuitars: readonly SampleGuitar[] = [
   {
     id: "les-paul-sunburst",
     label: "Les Paul · Sunburst",
+    shape: "les-paul",
+    layout: "side-guard",
     photo: {
       dataUrl: "/images/sample-guitars/les-paul-sunburst.jpg",
       name: "sample-les-paul-sunburst.jpg",
@@ -67,6 +79,8 @@ export const sampleGuitars: readonly SampleGuitar[] = [
   {
     id: "acoustic-spruce",
     label: "Acoustic · Spruce",
+    shape: "acoustic-teardrop",
+    layout: "acoustic-solid",
     photo: {
       dataUrl: "/images/sample-guitars/acoustic-spruce.jpg",
       name: "sample-acoustic-spruce.jpg",

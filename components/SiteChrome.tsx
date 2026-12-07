@@ -5,7 +5,12 @@ import { AccountMenu } from "./AccountMenu";
 function Wordmark() {
   return (
     <Link href="/" className="brand-wordmark" aria-label="GuitarCanvas home">
-      <span className="brand-pick" aria-hidden="true"><i /></span>
+      <svg className="brand-pick" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <rect width="64" height="64" rx="16" fill="#193F35" />
+        <path d="M32 11C43.5 11 51.5 17.6 51.5 27.2C51.5 39.2 39.8 52.8 32 54.5C24.2 52.8 12.5 39.2 12.5 27.2C12.5 17.6 20.5 11 32 11Z" fill="#F4EDE0" />
+        <path d="M14.5 32.5C21.5 25.5 28.5 35.5 35.5 29.5C41 24.8 45.5 21 51.2 22.8C50.6 26.8 49.4 30.8 47.4 34.8C42.5 34.4 38.6 36.8 34.4 40.4C27.2 46.5 20.2 39.2 16.2 36.5C15.4 35.2 14.9 33.9 14.5 32.5Z" fill="#D57A46" />
+        <circle cx="32" cy="21" r="3.4" fill="#193F35" />
+      </svg>
       GuitarCanvas
     </Link>
   );

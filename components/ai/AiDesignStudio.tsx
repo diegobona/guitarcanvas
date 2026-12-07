@@ -41,6 +41,7 @@ const noChange = () => {};
 // passes design=null and draws only the generated transparent pickguard raster.
 const unusedPatternTemplate = getTemplateById("strat");
 
+const sampleDemoArtworkUrl = "/samples/design-pack/artwork.webp";
 const bodyBackdrops = [
   { id: "studio", label: "Transparent", swatch: "repeating-conic-gradient(#d8ddd2 0 25%, #f5f6ef 0 50%) center / 10px 10px", background: undefined },
   { id: "white", label: "Olympic White", swatch: "#f2eee2", background: "radial-gradient(ellipse at 35% 25%, #fbf8ef 0%, #ede8da 62%, #d8d1c0 100%)" },
@@ -157,7 +158,7 @@ export function AiDesignStudio() {
 
   const selected = session?.designs.find(design => design.id === draft.selectedId && design.status === "complete") ?? session?.designs.find(design => design.status === "complete");
   const selectedShape = getAiPickguardShape(draft.shape);
-  const previewUrl = localArtwork?.previewUrl ?? localArtwork?.url ?? (historyOpen ? selected?.previewUrl ?? selected?.imageUrl : undefined);
+  const previewUrl = localArtwork?.previewUrl ?? localArtwork?.url ?? (historyOpen ? selected?.previewUrl ?? selected?.imageUrl : sampleDemoArtworkUrl);
   const guardPurpose = previewMode === "guitar" ? "mockup" : "preview";
   const guardKey = JSON.stringify([previewUrl, draft.shape, draft.layout, draft.placement, guardPurpose, draft.leftHanded]);
   const activeBackdrop = bodyBackdrops.find(item => item.id === backdropId) ?? bodyBackdrops[0];
@@ -264,7 +265,8 @@ export function AiDesignStudio() {
   const setStage = useCallback(() => {}, []);
   const chooseShape = (shape: PreviewShape) => {
     patch({ shape, layout: normalizeAiPickupLayout(shape, draft.layout) });
-    if (!useUploadedPhoto && sampleGuitarId === null) {
+    if (!useUploadedPhoto) {
+      setSampleGuitarId(null);
       setSampleTransform(getSampleGuitar(getDefaultSampleGuitarId(shape)).defaultTransform);
     }
     setRenderedTransform(null);
@@ -274,6 +276,7 @@ export function AiDesignStudio() {
     setSampleGuitarId(next.id);
     setUseUploadedPhoto(false);
     setSampleTransform(next.defaultTransform);
+    patch({ shape: next.shape, layout: next.layout });
     setRenderedTransform(null);
   };
   const refreshDesigns = () => {
@@ -305,11 +308,20 @@ export function AiDesignStudio() {
       <div className={styles.previewToolbar}>
         <div className={styles.viewTabs} aria-label="Preview view">
           <button type="button" aria-pressed={previewMode === "guard"} onClick={() => setPreviewMode("guard")}>{localLanguage ? "护板" : "Pickguard"}</button>
-          <button type="button" disabled={!previewUrl} aria-pressed={previewMode === "guitar"} onClick={() => setPreviewMode("guitar")}>{localLanguage ? "放到我的吉他上" : "On my guitar"}</button>
+          <button type="button" disabled={!previewUrl} aria-pressed={previewMode === "guitar"} onClick={() => setPreviewMode("guitar")}>{localLanguage ? "放到真吉他上" : "On a real guitar"}</button>
         </div>
         {previewMode === "guitar" && (
-          <button className={styles.changePhoto} type="button" disabled={Boolean(uploading)} onClick={() => guitarInput.current?.click()}>
-            <ImagePlus size={16} aria-hidden />{localLanguage ? (draft.photo ? "更换照片" : "上传我的吉他照片") : uploading ? "Preparing…" : draft.photo ? "Change photo" : "Upload my photo"}
+          <button
+            className={styles.changePhoto}
+            type="button"
+            disabled={Boolean(uploading)}
+            title={localLanguage ? "请让手机与琴身平行、从正上方拍摄（避免斜拍）" : "Shoot straight on, parallel to the guitar body (no angled shots)"}
+            onClick={() => guitarInput.current?.click()}
+          >
+            <ImagePlus size={16} aria-hidden />
+            {localLanguage
+              ? (draft.photo ? "更换吉他照片" : "上传我的吉他照片")
+              : uploading ? "Preparing…" : draft.photo ? "Change guitar photo" : "Upload my guitar photo"}
           </button>
         )}
       </div>
@@ -374,8 +386,8 @@ export function AiDesignStudio() {
           onPhotoChange={showingUploadedPhoto ? (photo => { patch({ photo }); setRenderedTransform(null); }) : undefined} />
         <p className={styles.previewFooter}>
           {showingUploadedPhoto
-            ? (localLanguage ? "拖动护板可移动，拖动四角圆点可缩放；对齐时会自动半透明。" : "Drag the guard to move or pull any corner to resize — it turns translucent while aligning. Your photo stays in this browser.")
-            : (localLanguage ? "可一键切换示例吉他，或点右上角上传你自己的吉他照片。" : "Previewing on a sample guitar — drag to fine-tune, or upload your own photo above to include it in your download.")}
+            ? (localLanguage ? "拖动护板可移动，拖动四角圆点可缩放；对齐时会自动半透明。拍摄建议：手机与琴身平行、正上方拍摄，避免斜拍。" : "Drag the guard to move or pull any corner to resize — it turns translucent while aligning. Photo tip: shoot straight on, parallel to the guitar (no angled shots). Your photo stays in this browser.")
+            : (localLanguage ? "可一键切换示例吉他，或点右上角上传你的吉他照片（请从正上方平行拍摄，避免斜拍）。" : "Previewing on a sample guitar — drag to fine-tune, or upload your own guitar photo above (shoot straight on, parallel to the body — no angled shots).")}
         </p>
         {previewNotice}
       </>}
@@ -455,6 +467,47 @@ export function AiDesignStudio() {
         </aside>
 
         <div className={localArtwork ? `${styles.canvasArea} ${styles.resultArea}` : styles.canvasArea}>
+          {!localPreview && (
+            <section className={styles.demoShowcase} aria-labelledby="demo-preview-heading">
+              <ol className={styles.workflowSteps} aria-label="How it works">
+                <li>
+                  <button type="button" className={styles.stepCard} onClick={() => document.getElementById("design-prompt")?.focus()}>
+                    <span className={styles.stepThumb}><img src="/samples/design-pack/pickguard.webp" alt="" /></span>
+                    <span>
+                      <small>Step 1</small>
+                      <strong>Generate pickguard art</strong>
+                      <em>24 shapes &middot; right or left-handed</em>
+                    </span>
+                  </button>
+                </li>
+                <li>
+                  <button type="button" className={styles.stepCard} data-active={previewMode === "guitar" ? "true" : undefined} onClick={() => setPreviewMode("guitar")}>
+                    <span className={styles.stepThumb}><img src="/images/sample-guitars/strat-sunburst.jpg" alt="" /></span>
+                    <span>
+                      <small>Step 2</small>
+                      <strong>Try on a real guitar</strong>
+                      <em>6 studio guitars or your own photo</em>
+                    </span>
+                  </button>
+                </li>
+                <li>
+                  <a className={styles.stepCard} href="#design-pack-samples">
+                    <span className={styles.stepThumb}><img src="/samples/design-pack/pdf-2.webp" alt="" /></span>
+                    <span>
+                      <small>Step 3</small>
+                      <strong>Download print-ready files</strong>
+                      <em>Original PNG, cutout &amp; A4 PDF</em>
+                    </span>
+                  </a>
+                </li>
+              </ol>
+              <header className={styles.resultHeader}>
+                <h2 id="demo-preview-heading">Live interactive preview</h2>
+                <p>Sample artwork (<em>Afterglow</em>) &middot; {selectedShape.label} &middot; {pickupLabel}</p>
+              </header>
+              {artworkPreview}
+            </section>
+          )}
           {localPreview && <section className={styles.generatedResult} ref={localResult} tabIndex={-1} aria-labelledby="local-pickguard-heading">
             <header className={styles.resultHeader}>
               <h2 id="local-pickguard-heading">{localArtwork?.paid ? "Your pickguard design" : "护板预览"}</h2>
@@ -530,7 +583,7 @@ export function AiDesignStudio() {
           )}
         </div>
       </div>
-      <dialog ref={purchaseDialog} className={styles.purchaseDialog} aria-labelledby="purchase-title" aria-describedby="purchase-status" onClick={event => { if (event.target === event.currentTarget) purchaseDialog.current?.close(); }}>
+      <dialog ref={purchaseDialog} className={styles.purchaseDialog} aria-labelledby="purchase-title" onClick={event => { if (event.target === event.currentTarget) purchaseDialog.current?.close(); }}>
         <div className={styles.purchaseContent}>
           <button className={styles.purchaseClose} type="button" aria-label="Close purchase details" onClick={() => purchaseDialog.current?.close()}><X size={20} aria-hidden /></button>
           <h2 id="purchase-title">AI design pack</h2>
@@ -541,7 +594,6 @@ export function AiDesignStudio() {
             <span className={styles.offerPages}><img src="/samples/design-pack/pdf-2.webp" alt="" /></span>
             <strong>View sample files &darr;</strong>
           </a>
-          <div className={styles.purchaseStatus} id="purchase-status"><strong>Checkout temporarily unavailable</strong><p>Please refresh the page or try again shortly.</p></div>
           <div className={styles.purchaseActions}><button className={styles.secondary} type="button" onClick={() => purchaseDialog.current?.close()}>Keep editing</button><button className={styles.primary} type="button" onClick={() => window.location.reload()}>Refresh page</button></div>
         </div>
       </dialog>

@@ -20,12 +20,10 @@ body {
   align-items: center;
 }
 .site-header-inner { display: grid; grid-template-columns: 1fr auto auto; gap: clamp(14px, 2.5vw, 32px); min-height: 72px; }
-.brand-wordmark { gap: 11px; width: max-content; font-size: 1.35rem; line-height: 1; color: var(--ink); font-weight: 750; letter-spacing: -.075em; }
+.brand-wordmark { gap: 10px; width: max-content; font-size: 1.32rem; line-height: 1; color: var(--ink); font-weight: 750; letter-spacing: -.055em; }
 .brand-pick {
-  width: 25px; height: 27px; display: grid; place-items: center;
-  border-radius: 55% 55% 56% 18%; transform: rotate(-42deg); background: var(--accent);
+  display: block; flex: none; width: 30px; height: 30px;
 }
-.brand-pick i { display: block; width: 8px; height: 12px; border: 1.5px solid #f1d7b7; border-radius: 50% 50% 55% 20%; }
 .site-header nav { gap: clamp(18px,3.2vw,48px); color: var(--ink); font-size: .88rem; font-weight: 600; }
 .site-header nav > a, .site-footer nav > a { padding-block: 10px; }
 .site-header nav > a { white-space: nowrap; }
@@ -96,21 +94,27 @@ body {
   z-index: 6;
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  padding: 3px;
+  gap: 6px;
+  padding: 4px 8px 4px 10px;
   border: 1px solid #c7d1c3;
   border-radius: 24px;
   background: rgba(252, 253, 247, 0.94);
   box-shadow: 0 3px 10px rgba(17, 32, 24, 0.14);
   backdrop-filter: blur(4px);
 }
+.zoom-hud .zoom-icon { color: var(--muted); flex: none; }
+.zoom-hud .zoom-slider {
+  width: 88px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
 .zoom-hud button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
-  min-width: 28px;
-  height: 28px;
+  height: 26px;
   padding: 0 7px;
   border: 0;
   border-radius: 18px;
@@ -122,9 +126,9 @@ body {
 }
 .zoom-hud button:hover:not(:disabled) { background: #e8efe1; color: var(--accent); }
 .zoom-hud button:disabled { opacity: .4; cursor: default; }
-.zoom-hud .zoom-level { font-variant-numeric: tabular-nums; min-width: 44px; color: var(--muted); }
+.zoom-hud .zoom-level { font-variant-numeric: tabular-nums; min-width: 40px; color: var(--muted); padding: 0 4px; }
 .zoom-hud .crop-view-btn {
-  margin-left: 3px;
+  margin-left: 2px;
   padding: 0 10px;
   background: var(--accent);
   color: #fff;
@@ -152,7 +156,7 @@ body {
   border-top: 1px solid var(--line); padding: 25px 0 36px; gap: 24px; justify-content: space-between;
 }
 .site-footer .brand-wordmark { font-size: 1.12rem; }
-.site-footer .brand-pick { width: 20px; height: 22px; }
+.site-footer .brand-pick { width: 24px; height: 24px; }
 .site-footer nav { flex-wrap: wrap; column-gap: 18px; justify-content: end; color: var(--muted); font-size: .79rem; }
 @media (max-width: 760px) {
   .studio-offer, .site-footer { align-items: start; flex-direction: column; gap: 20px; }
@@ -165,8 +169,8 @@ body {
   .site-header-inner > div { grid-row: 1; grid-column: 2; }
   .site-header nav { gap: 12px; font-size: .8rem; }
   .site-header .pack-nav-link { padding: 8px 10px; gap: 3px; }
-  .brand-wordmark { font-size: 1.12rem; gap: 7px; }
-  .brand-pick { width: 20px; height: 23px; }
+  .brand-wordmark { font-size: 1.12rem; gap: 8px; }
+  .brand-pick { width: 26px; height: 26px; }
 }
 @media (max-width: 480px) {
   .studio-intro p { font-size: .93rem; }

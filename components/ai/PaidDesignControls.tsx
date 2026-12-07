@@ -165,7 +165,7 @@ export function PaidDesignControls({ prompt, style, referenceDataUrl, disabled, 
     </> : <>
       <button className={styles.primary} disabled={disabled || busy || !status} onClick={() => void purchase()}>{!status || busy ? <LoaderCircle className={styles.spin} size={18} aria-hidden /> : <Sparkles size={18} aria-hidden />}{!status ? "Loading…" : busy ? "Opening…" : needsLogin ? "Continue with Google" : "Generate with AI"}</button>
       <p className={styles.note}>{designPackPrice} · {designPackImageCount} AI images · One-time purchase</p>
-      {status && (status.enabled ? <p className={styles.note}>{needsLogin ? "Sign in to purchase and save your designs." : "Purchase first, then generate. Stripe securely handles payment."}</p> : <p className={styles.note}>Checkout is temporarily unavailable. Please refresh or try again shortly.</p>)}
+      {status?.enabled && <p className={styles.note}>{needsLogin ? "Sign in to purchase and save your designs." : "Purchase first, then generate. Stripe securely handles payment."}</p>}
     </>}
     {message && <p className={styles.note} role="status">{message}</p>}
     {error && <p className={styles.error} role="alert">{error} <button type="button" onClick={() => void refresh().then(() => setError("")).catch(e => setError(e.message))}>Refresh status</button></p>}
