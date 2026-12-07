@@ -485,30 +485,10 @@ export function EditorCanvas({
                     />
                   ))}
                 </svg>
-                <span
-                  aria-hidden="true"
-                  className="pickguard-sheen"
-                  style={{
-                    WebkitMaskImage: `url(${pickguardPhoto.dataUrl})`,
-                    WebkitMaskPosition: "center",
-                    WebkitMaskRepeat: "no-repeat",
-                    WebkitMaskSize: "100% 100%",
-                    maskImage: `url(${pickguardPhoto.dataUrl})`,
-                    maskPosition: "center",
-                    maskRepeat: "no-repeat",
-                    maskSize: "100% 100%",
-                  }}
-                />
-                {(["nw", "ne", "sw", "se"] as const).map((corner) => (
-                  <span
-                    key={corner}
-                    className={`transform-handle handle-${corner}`}
-                    onPointerDown={handleCornerPointerDown}
-                    onPointerMove={handleCornerPointerMove}
-                    onPointerUp={stopCornerResize}
-                    onPointerCancel={stopCornerResize}
-                  />
-                ))}
+                <span className="transform-handle handle-nw" />
+                <span className="transform-handle handle-ne" />
+                <span className="transform-handle handle-sw" />
+                <span className="transform-handle handle-se" />
               </div>
             ) : null}
             {pickguardPhoto && stringOverlay?.enabled && photoFrame ? (

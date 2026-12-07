@@ -9,6 +9,7 @@ import { PaidDesignControls } from "./PaidDesignControls";
 import type { PaidDesign } from "@/lib/payments/contracts";
 import { LocalGenerationButton } from "./LocalGenerationButton";
 import { StudioPicker } from "./StudioPicker";
+import { hasStudioGuitarPreset, StudioGuitarMockup, type GuitarBodyFinish } from "./StudioGuitarMockup";
 import { EditorCanvas } from "@/components/pickguard/EditorCanvas";
 import { defaultArtworkPlacement, designStyles, type AiSession, type ArtworkPlacement, type DesignStyle, type PickupLayout } from "@/lib/ai/contracts";
 import { prepareUpload, readAiSession } from "@/lib/ai/client";
@@ -59,6 +60,8 @@ export function AiDesignStudio() {
   const [guardFailure, setGuardFailure] = useState<{ key: string; message: string } | null>(null);
   const [previewAttempt, setPreviewAttempt] = useState(0);
   const [previewMode, setPreviewMode] = useState<"guard" | "guitar">("guard");
+  const [guitarSource, setGuitarSource] = useState<"preset" | "photo">("preset");
+  const [bodyFinish, setBodyFinish] = useState<GuitarBodyFinish>("olympic-white");
   const [renderedTransform, setRenderedTransform] = useState<RenderedStickerTransform | null>(null);
   const [uploading, setUploading] = useState<"reference" | "guitar" | null>(null);
   const [exportKind, setExportKind] = useState<"zip" | "pdf" | "png" | null>(null);
@@ -142,7 +145,11 @@ export function AiDesignStudio() {
   const selected = session?.designs.find(design => design.id === draft.selectedId && design.status === "complete") ?? session?.designs.find(design => design.status === "complete");
   const selectedShape = getAiPickguardShape(draft.shape);
   const previewUrl = localArtwork?.previewUrl ?? localArtwork?.url ?? (historyOpen ? selected?.previewUrl ?? selected?.imageUrl : undefined);
-  const guardKey = JSON.stringify([previewUrl, draft.shape, draft.layout, draft.placement]);
+  const studioPresetShape = hasStudioGuitarPreset(draft.shape) ? draft.shape : null;
+  const canUseStudioPreset = studioPresetShape !== null;
+  const showingStudioPreset = canUseStudioPreset && (guitarSource === "preset" || !draft.photo);
+  const guardPurpose = previewMode === "guitar" && !showingStudioPreset ? "mockup" : "preview";
+  const guardKey = JSON.stringify([previewUrl, draft.shape, draft.layout, draft.placement, guardPurpose]);
   const guardReady = Boolean(guard && guardReadyKey === guardKey);
   const guardError = guardFailure?.key === guardKey ? guardFailure.message : null;
 
@@ -181,12 +188,12 @@ export function AiDesignStudio() {
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       setGuardFailure(null);
-      getArtworkGuard(draft.shape, previewUrl, draft.placement, draft.layout, "preview", controller.signal).then(result => {
+      getArtworkGuard(draft.shape, previewUrl, draft.placement, draft.layout, guardPurpose, controller.signal).then(result => {
         if (current) { setGuard(result); setGuardReadyKey(guardKey); }
       }).catch(failure => { if (current) setGuardFailure({ key: guardKey, message: errorText(failure) }); });
     }, 120);
     return () => { current = false; controller.abort(); window.clearTimeout(timer); };
-  }, [previewUrl, draft.shape, draft.layout, draft.placement, guardKey, previewAttempt]);
+  }, [previewUrl, draft.shape, draft.layout, draft.placement, guardPurpose, guardKey, previewAttempt]);
 
   function requestGeneration() {
     if (draft.prompt.trim().length < 10) {
@@ -204,7 +211,7 @@ export function AiDesignStudio() {
     try {
       const image = await prepareUpload(file, kind === "reference" ? 1600 : 2400);
       if (kind === "reference") patch({ reference: image });
-      else { patch({ photo: image, transform: getInitialStickerTransform(image) }); setRenderedTransform(null); setPreviewMode("guitar"); }
+      else { patch({ photo: image, transform: getInitialStickerTransform(image) }); setRenderedTransform(null); setGuitarSource("photo"); setPreviewMode("guitar"); }
     } catch (failure) { setError(errorText(failure)); }
     finally { setUploading(null); }
   }
@@ -217,7 +224,8 @@ export function AiDesignStudio() {
     setExportError(null);
     try {
       const exportGuard = await getArtworkGuard(draft.shape, artworkUrl, draft.placement, draft.layout, "export");
-      const mockupDataUrl = draft.photo ? await getMockupDataUrl({ photo: draft.photo, guard: exportGuard, stickerTransform: renderedTransform ?? draft.transform }) : undefined;
+      const mockupGuard = draft.photo ? await getArtworkGuard(draft.shape, artworkUrl, draft.placement, draft.layout, "mockup") : undefined;
+      const mockupDataUrl = draft.photo && mockupGuard ? await getMockupDataUrl({ photo: draft.photo, guard: mockupGuard, stickerTransform: renderedTransform ?? draft.transform }) : undefined;
       const save = format === "pdf" ? downloadDesignReferencePdf : downloadDesignPack;
       await save({ artworkUrl, guard: exportGuard, mockupDataUrl,
         prompt: localArtwork?.prompt ?? session?.prompt ?? draft.prompt, style: localArtwork?.style ?? session?.style ?? draft.style,
@@ -272,7 +280,25 @@ export function AiDesignStudio() {
           <button type="button" aria-pressed={previewMode === "guard"} onClick={() => setPreviewMode("guard")}>{localLanguage ? "护板" : "Pickguard"}</button>
           <button type="button" disabled={!previewUrl} aria-pressed={previewMode === "guitar"} onClick={() => setPreviewMode("guitar")}>{localLanguage ? "放到我的吉他上" : "On my guitar"}</button>
         </div>
-        {previewMode === "guitar" && draft.photo && <button className={styles.changePhoto} type="button" disabled={Boolean(uploading)} onClick={() => guitarInput.current?.click()}><ImagePlus size={16} aria-hidden />{localLanguage ? "更换照片" : uploading ? "Preparing…" : "Change photo"}</button>}
+        {previewMode === "guitar" && (
+          <div className={styles.toolbarActions}>
+            {showingStudioPreset && draft.photo && (
+              <button className={styles.changePhoto} type="button" onClick={() => setGuitarSource("photo")}>
+                {localLanguage ? "回到我的照片" : "My photo"}
+              </button>
+            )}
+            {!showingStudioPreset && canUseStudioPreset && (
+              <button className={styles.changePhoto} type="button" onClick={() => setGuitarSource("preset")}>
+                {localLanguage ? "标准吉他预览" : "Studio guitar"}
+              </button>
+            )}
+            {!showingStudioPreset && draft.photo && (
+              <button className={styles.changePhoto} type="button" disabled={Boolean(uploading)} onClick={() => guitarInput.current?.click()}>
+                <ImagePlus size={16} aria-hidden />{localLanguage ? "更换照片" : uploading ? "Preparing…" : "Change photo"}
+              </button>
+            )}
+          </div>
+        )}
       </div>
       {previewMode === "guard" ? (
         <div className={styles.guardStage}>
@@ -280,12 +306,24 @@ export function AiDesignStudio() {
             alt={localLanguage ? `${selectedShape.label} 护板效果，${pickupLabel}` : `${selected ? designName(selected.slot) : "Design"} on a ${selectedShape.label} pickguard`} />}
           {previewNotice}
         </div>
-      ) : draft.photo ? <>
+      ) : showingStudioPreset && studioPresetShape ? <>
+        <StudioGuitarMockup
+          shape={studioPresetShape}
+          layout={draft.layout}
+          guardUrl={guardReady ? guard?.dataUrl : undefined}
+          finish={bodyFinish}
+          onFinishChange={setBodyFinish}
+          onUploadPhoto={() => guitarInput.current?.click()}
+          uploading={Boolean(uploading)}
+          localLanguage={localLanguage}
+        />
+        {previewNotice}
+      </> : draft.photo ? <>
         <EditorCanvas photo={draft.photo} pickguardPhoto={guardReady ? guard : null} template={unusedPatternTemplate} design={null}
           transform={draft.transform} stickerTransform={draft.transform} stringOverlay={null}
           onTransformChange={moveGuard} onStickerTransformChange={moveGuard} onStringOverlayChange={noChange}
           onPreviewStageChange={setStage} onRenderedStickerTransformChange={setRenderedTransform} />
-        <p className={styles.previewFooter}>{localLanguage ? "拖动护板可调整它在照片中的位置。" : "Drag the guard to position it. Your photo stays in this browser."}</p>
+        <p className={styles.previewFooter}>{localLanguage ? "拖动护板可移动，拖动四角圆点可缩放；对齐时会自动半透明。" : "Drag the guard to move or pull any corner to resize — it turns translucent while aligning. Your photo stays in this browser."}</p>
         {previewNotice}
       </> : (
         <div className={styles.photoEmpty}>

@@ -45,6 +45,42 @@ body {
 #preview { scroll-margin-top: 16px; }
 .studio-page .seo-landing-card p { color: var(--muted); line-height: 1.6; }
 .studio-page .seo-landing-note p { line-height: 1.6; }
+.pickguard-overlay svg,
+.pickguard-photo-overlay img { transition: opacity 140ms ease; }
+.pickguard-photo-overlay > img { filter: drop-shadow(0 2px 4px rgba(15, 23, 20, 0.3)); }
+.pickguard-photo-overlay[data-interacting="true"] > img,
+.pickguard-overlay[data-interacting="true"] > svg { opacity: 0.58; }
+.pickguard-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity 140ms ease;
+  background: linear-gradient(
+    130deg,
+    rgba(255, 255, 255, 0.24) 0%,
+    rgba(255, 255, 255, 0.04) 38%,
+    rgba(15, 23, 20, 0.05) 68%,
+    rgba(255, 255, 255, 0.14) 100%
+  );
+}
+.pickguard-photo-overlay[data-interacting="true"] > .pickguard-sheen { opacity: 0.3; }
+.transform-handle {
+  width: 14px;
+  height: 14px;
+  opacity: 0;
+  box-shadow: 0 1px 4px rgba(15, 23, 20, 0.28);
+  transition: opacity 140ms ease, transform 140ms ease;
+}
+.editor-stage:hover .transform-handle,
+.pickguard-photo-overlay:focus-within .transform-handle,
+.pickguard-overlay:focus-within .transform-handle,
+.pickguard-photo-overlay[data-interacting="true"] .transform-handle,
+.pickguard-overlay[data-interacting="true"] .transform-handle { opacity: 1; }
+.transform-handle:hover { transform: scale(1.18); }
+.handle-nw { cursor: nwse-resize; left: -7px; top: -7px; }
+.handle-ne { cursor: nesw-resize; right: -7px; top: -7px; }
+.handle-sw { cursor: nesw-resize; bottom: -7px; left: -7px; }
+.handle-se { cursor: nwse-resize; bottom: -7px; right: -7px; }
 .preview-questions {
   width: min(calc(100% - 2 * var(--studio-gutter)), var(--studio-width)); margin: 0 auto 30px;
 }
