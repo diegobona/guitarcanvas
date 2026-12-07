@@ -9,7 +9,6 @@ import { PaidDesignControls } from "./PaidDesignControls";
 import type { PaidDesign } from "@/lib/payments/contracts";
 import { LocalGenerationButton } from "./LocalGenerationButton";
 import { StudioPicker } from "./StudioPicker";
-import { hasStudioGuitarPreset, StudioGuitarMockup, type GuitarBodyFinish } from "./StudioGuitarMockup";
 import { EditorCanvas } from "@/components/pickguard/EditorCanvas";
 import { defaultArtworkPlacement, designStyles, type AiSession, type ArtworkPlacement, type DesignStyle, type PickupLayout } from "@/lib/ai/contracts";
 import { prepareUpload, readAiSession } from "@/lib/ai/client";
@@ -41,6 +40,17 @@ const noChange = () => {};
 // passes design=null and draws only the generated transparent pickguard raster.
 const unusedPatternTemplate = getTemplateById("strat");
 
+const bodyBackdrops = [
+  { id: "studio", label: "Transparent", swatch: "repeating-conic-gradient(#d8ddd2 0 25%, #f5f6ef 0 50%) center / 10px 10px", background: undefined },
+  { id: "white", label: "Olympic White", swatch: "#f2eee2", background: "radial-gradient(ellipse at 35% 25%, #fbf8ef 0%, #ede8da 62%, #d8d1c0 100%)" },
+  { id: "sunburst", label: "3-Tone Sunburst", swatch: "radial-gradient(circle at 48% 48%, #f2b741 0%, #c6481f 54%, #24130c 100%)", background: "radial-gradient(ellipse at 50% 50%, #f1b948 0%, #dc7e27 36%, #992917 68%, #26110a 100%)" },
+  { id: "black", label: "Jet Black", swatch: "#1d2124", background: "radial-gradient(ellipse at 30% 22%, #343a3e 0%, #191d20 55%, #0e1113 100%)" },
+  { id: "surf-green", label: "Surf Green", swatch: "#9ac7b6", background: "radial-gradient(ellipse at 34% 24%, #b9dfd0 0%, #93c3b1 58%, #6fa08f 100%)" },
+  { id: "cherry", label: "Heritage Cherry", swatch: "#8a2225", background: "radial-gradient(ellipse at 34% 24%, #b33834 0%, #801e20 56%, #451013 100%)" },
+] as const;
+
+type BodyBackdropId = (typeof bodyBackdrops)[number]["id"];
+
 export function AiDesignStudio() {
   const [draft, setDraft] = useState<Draft>(() => {
     const draft = savedDraft ?? initialDraft;
@@ -60,8 +70,7 @@ export function AiDesignStudio() {
   const [guardFailure, setGuardFailure] = useState<{ key: string; message: string } | null>(null);
   const [previewAttempt, setPreviewAttempt] = useState(0);
   const [previewMode, setPreviewMode] = useState<"guard" | "guitar">("guard");
-  const [guitarSource, setGuitarSource] = useState<"preset" | "photo">("preset");
-  const [bodyFinish, setBodyFinish] = useState<GuitarBodyFinish>("olympic-white");
+  const [backdropId, setBackdropId] = useState<BodyBackdropId>("studio");
   const [renderedTransform, setRenderedTransform] = useState<RenderedStickerTransform | null>(null);
   const [uploading, setUploading] = useState<"reference" | "guitar" | null>(null);
   const [exportKind, setExportKind] = useState<"zip" | "pdf" | "png" | null>(null);
@@ -145,11 +154,9 @@ export function AiDesignStudio() {
   const selected = session?.designs.find(design => design.id === draft.selectedId && design.status === "complete") ?? session?.designs.find(design => design.status === "complete");
   const selectedShape = getAiPickguardShape(draft.shape);
   const previewUrl = localArtwork?.previewUrl ?? localArtwork?.url ?? (historyOpen ? selected?.previewUrl ?? selected?.imageUrl : undefined);
-  const studioPresetShape = hasStudioGuitarPreset(draft.shape) ? draft.shape : null;
-  const canUseStudioPreset = studioPresetShape !== null;
-  const showingStudioPreset = canUseStudioPreset && (guitarSource === "preset" || !draft.photo);
-  const guardPurpose = previewMode === "guitar" && !showingStudioPreset ? "mockup" : "preview";
+  const guardPurpose = previewMode === "guitar" ? "mockup" : "preview";
   const guardKey = JSON.stringify([previewUrl, draft.shape, draft.layout, draft.placement, guardPurpose]);
+  const activeBackdrop = bodyBackdrops.find(item => item.id === backdropId) ?? bodyBackdrops[0];
   const guardReady = Boolean(guard && guardReadyKey === guardKey);
   const guardError = guardFailure?.key === guardKey ? guardFailure.message : null;
 
@@ -211,7 +218,7 @@ export function AiDesignStudio() {
     try {
       const image = await prepareUpload(file, kind === "reference" ? 1600 : 2400);
       if (kind === "reference") patch({ reference: image });
-      else { patch({ photo: image, transform: getInitialStickerTransform(image) }); setRenderedTransform(null); setGuitarSource("photo"); setPreviewMode("guitar"); }
+      else { patch({ photo: image, transform: getInitialStickerTransform(image) }); setRenderedTransform(null); setPreviewMode("guitar"); }
     } catch (failure) { setError(errorText(failure)); }
     finally { setUploading(null); }
   }
@@ -280,44 +287,39 @@ export function AiDesignStudio() {
           <button type="button" aria-pressed={previewMode === "guard"} onClick={() => setPreviewMode("guard")}>{localLanguage ? "护板" : "Pickguard"}</button>
           <button type="button" disabled={!previewUrl} aria-pressed={previewMode === "guitar"} onClick={() => setPreviewMode("guitar")}>{localLanguage ? "放到我的吉他上" : "On my guitar"}</button>
         </div>
-        {previewMode === "guitar" && (
-          <div className={styles.toolbarActions}>
-            {showingStudioPreset && draft.photo && (
-              <button className={styles.changePhoto} type="button" onClick={() => setGuitarSource("photo")}>
-                {localLanguage ? "回到我的照片" : "My photo"}
-              </button>
-            )}
-            {!showingStudioPreset && canUseStudioPreset && (
-              <button className={styles.changePhoto} type="button" onClick={() => setGuitarSource("preset")}>
-                {localLanguage ? "标准吉他预览" : "Studio guitar"}
-              </button>
-            )}
-            {!showingStudioPreset && draft.photo && (
-              <button className={styles.changePhoto} type="button" disabled={Boolean(uploading)} onClick={() => guitarInput.current?.click()}>
-                <ImagePlus size={16} aria-hidden />{localLanguage ? "更换照片" : uploading ? "Preparing…" : "Change photo"}
-              </button>
-            )}
-          </div>
+        {previewMode === "guitar" && draft.photo && (
+          <button className={styles.changePhoto} type="button" disabled={Boolean(uploading)} onClick={() => guitarInput.current?.click()}>
+            <ImagePlus size={16} aria-hidden />{localLanguage ? "更换照片" : uploading ? "Preparing…" : "Change photo"}
+          </button>
         )}
       </div>
-      {previewMode === "guard" ? (
-        <div className={styles.guardStage}>
+      {previewMode === "guard" ? <>
+        <div
+          className={styles.guardStage}
+          style={activeBackdrop.background ? { background: activeBackdrop.background } : undefined}
+        >
           {guardReady && guard && <img src={guard.dataUrl} onLoad={localArtwork ? revealLocalResult : undefined}
             alt={localLanguage ? `${selectedShape.label} 护板效果，${pickupLabel}` : `${selected ? designName(selected.slot) : "Design"} on a ${selectedShape.label} pickguard`} />}
           {previewNotice}
         </div>
-      ) : showingStudioPreset && studioPresetShape ? <>
-        <StudioGuitarMockup
-          shape={studioPresetShape}
-          layout={draft.layout}
-          guardUrl={guardReady ? guard?.dataUrl : undefined}
-          finish={bodyFinish}
-          onFinishChange={setBodyFinish}
-          onUploadPhoto={() => guitarInput.current?.click()}
-          uploading={Boolean(uploading)}
-          localLanguage={localLanguage}
-        />
-        {previewNotice}
+        <div className={styles.backdropBar}>
+          <div className={styles.backdropSwatches} role="group" aria-label={localLanguage ? "试配琴身烤漆底色" : "Preview against guitar body finish"}>
+            <span>{localLanguage ? "试配琴身漆色" : "Body finish"}</span>
+            {bodyBackdrops.map(item => (
+              <button
+                key={item.id}
+                type="button"
+                className={styles.backdropSwatch}
+                aria-label={item.label}
+                title={item.label}
+                aria-pressed={backdropId === item.id}
+                style={{ background: item.swatch }}
+                onClick={() => setBackdropId(item.id)}
+              />
+            ))}
+          </div>
+          <span className={styles.backdropName}>{activeBackdrop.label}</span>
+        </div>
       </> : draft.photo ? <>
         <EditorCanvas photo={draft.photo} pickguardPhoto={guardReady ? guard : null} template={unusedPatternTemplate} design={null}
           transform={draft.transform} stickerTransform={draft.transform} stringOverlay={null}
