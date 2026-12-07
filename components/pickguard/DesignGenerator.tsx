@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { WandSparkles } from "lucide-react";
 
 import type { GeneratedDesign } from "@/lib/pickguard/patternGenerator";
@@ -27,9 +28,9 @@ export function DesignGenerator({
 }: DesignGeneratorProps) {
   return (
     <section className="panel">
-      <h2>3. AI-generated pickguard pattern (optional)</h2>
+      <h2>3. Sample patterns (optional)</h2>
       <p className="helper-text">
-        Current version: sample patterns only. Real AI generation is coming soon.
+        Try sample patterns here, or <Link href="/">create your own artwork in the AI designer</Link>.
       </p>
       <div className="prompt-row">
         <textarea
@@ -40,7 +41,7 @@ export function DesignGenerator({
         />
         <button className="primary-button" type="button" onClick={onGenerate}>
           <WandSparkles aria-hidden size={17} />
-          Generate 4 Designs
+          Preview 4 Patterns
         </button>
       </div>
 

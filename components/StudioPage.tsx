@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { PickguardVisualizer } from "@/components/pickguard/PickguardVisualizer";
+import { designPackGenerationSummary, designPackPrice } from "@/lib/ai/offer";
 
 export const studioDescription =
-  "Preview pickguard finishes on your guitar and describe your own AI artwork. The $19 digital design pack is coming soon.";
+  `Preview pickguard finishes on your guitar and describe your own AI artwork. Create 6 AI images for ${designPackPrice} and download your digital design files.`;
 
 export function StudioPage() {
   return (
@@ -21,10 +22,10 @@ export function StudioPage() {
       <section className="studio-offer" aria-labelledby="offer-title">
         <div>
           <h2 id="offer-title">Your prompt. Your pickguard art.</h2>
-          <p>Tell AI what to draw. The design pack includes three designs, one AI refinement, and digital downloads.</p>
-          <p><Link href="/design-pack/">$19 per design pack</Link> · Coming soon. AI generation requires purchase.</p>
+          <p>{designPackGenerationSummary} Digital downloads included.</p>
+          <p><Link href="/#design-pack-samples">{designPackPrice} per design pack</Link> · One-time purchase. No subscription.</p>
         </div>
-        <Link href="/ai-design/" className="offer-link">Describe your design <ArrowUpRight size={18} aria-hidden="true" /></Link>
+        <Link href="/" className="offer-link">Describe your design <ArrowUpRight size={18} aria-hidden="true" /></Link>
       </section>
     </main>
   );

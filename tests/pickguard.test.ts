@@ -1137,9 +1137,9 @@ describe("visualizer copy", () => {
 
     assert.doesNotMatch(visualizer, /First version exports visual mockups/);
     assert.doesNotMatch(uploadPanel, /Free browser AI removes backgrounds/);
-    assert.match(designGenerator, /AI-generated pickguard pattern \(optional\)/);
-    assert.match(designGenerator, /Current version: sample patterns only\./);
-    assert.match(designGenerator, /Real AI generation is coming soon\./);
+    assert.match(designGenerator, /Sample patterns \(optional\)/);
+    assert.match(designGenerator, /Try sample patterns here/);
+    assert.match(designGenerator, /create your own artwork in the AI designer/);
     assert.doesNotMatch(designGenerator, /3\. Optional pattern/);
   });
 
@@ -1363,14 +1363,14 @@ describe("visualizer copy", () => {
     assert.match(page, /application\/ld\+json/);
     assert.match(page, /WebApplication/);
     assert.match(page, /FAQPage/);
-    assert.match(homePage, /StudioPage/);
+    assert.match(homePage, /<AiDesignStudio/);
     assert.match(studio, /<PickguardVisualizer/);
-    assert.match(homePage, /canonical:\s*"\/pickguard-visualizer"/);
+    assert.match(homePage, /canonical:\s*"\/"/);
     assert.doesNotMatch(homePage, /Open visualizer/);
     assert.doesNotMatch(homePage, /home-shell/);
     assert.match(layout, /<SiteFooter/);
     assert.match(footer, /seoLandingPages\.map/);
-    assert.match(studio, /href="\/design-pack\/"/);
+    assert.match(studio, /href="\/#design-pack-samples"/);
   });
 
   it("provides robots, sitemap, and first long-tail SEO landing pages", () => {

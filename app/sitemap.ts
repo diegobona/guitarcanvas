@@ -12,14 +12,14 @@ const landingRoutes = [
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date();
-  const routes = ["/", "/pickguard-visualizer", "/ai-design", "/design-pack"];
+  const routes = ["/", "/pickguard-visualizer", "/design-pack"];
 
   return [
     ...routes.map((route) => ({
       url: `${siteUrl}${route}`,
       lastModified: now,
       changeFrequency: "weekly" as const,
-      priority: route === "/pickguard-visualizer" ? 1 : 0.8,
+      priority: route === "/" ? 1 : 0.8,
     })),
     ...landingRoutes.map((route) => ({
       url: `${siteUrl}${route}`,

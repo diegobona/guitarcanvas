@@ -1,0 +1,32 @@
+.guide { margin-top: 20px; min-width: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); }
+.guide > summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 17px 20px; cursor: pointer; list-style: none; }
+.guide > summary::-webkit-details-marker { display: none; }
+.guide > summary strong { display: block; font-size: 1rem; line-height: 1.4; }
+.guide > summary span span { display: block; margin-top: 4px; color: var(--muted); font-size: .8125rem; line-height: 1.5; }
+.guide > summary > svg { flex: none; color: var(--accent); }
+.guide[open] > summary > svg { transform: rotate(180deg); }
+.guide :is(a, button, summary, textarea):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.body { padding: 0 20px 18px; border-top: 1px solid var(--line); font-size: .875rem; line-height: 1.55; }
+.scope { margin: 16px 0; color: var(--muted); }
+.steps { margin: 0 0 24px; padding-left: 22px; }
+.steps li { padding-left: 4px; }
+.steps li + li { margin-top: 14px; }
+.steps li::marker { color: var(--accent); font-weight: 650; }
+.steps p { margin: 3px 0 0; color: var(--muted); }
+.body h3 { margin: 0 0 10px; font-size: .9375rem; font-weight: 650; }
+.makers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 12px; }
+.makers article { padding: 14px; border: 1px solid var(--line); border-radius: 8px; }
+.route { display: block; margin-bottom: 5px; color: var(--muted); font-size: .75rem; }
+.makers a { display: inline-flex; align-items: center; gap: 5px; color: var(--accent); font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
+.makers p { margin: 7px 0 0; color: var(--muted); font-size: .8125rem; }
+.note { margin: 10px 0 22px; color: var(--muted); font-size: .75rem; }
+.messageHeader { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
+.messageHeader h3 { margin: 0; }
+.messageHeader button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 9px 12px; border: 1px solid var(--accent); border-radius: 7px; background: transparent; color: var(--accent); font: inherit; font-weight: 650; cursor: pointer; }
+.messageHeader button:hover { background: #2051430a; }
+.message { margin-top: 10px; }
+.message > summary { cursor: pointer; color: var(--muted); font-size: .8125rem; padding-block: 5px; }
+.message label { display: block; margin-top: 12px; font-size: .8125rem; font-weight: 650; }
+.message textarea { display: block; width: 100%; min-width: 0; margin-top: 6px; padding: 12px; border: 1px solid var(--line); border-radius: 7px; background: #fffef9; color: var(--ink); font: inherit; font-size: .8125rem; resize: vertical; }
+.status { margin: 8px 0 0; color: var(--accent); font-size: .8125rem; }
+.status:empty { display: none; }

@@ -2,6 +2,7 @@ import { getStickerBaseSize, type RenderedStickerTransform, type StickerTransfor
 import { loadArtworkImage, normalizeArtworkPlacement } from "./artwork";
 import { designStyles, type ArtworkPlacement } from "./contracts";
 import { aiPickguardShapes } from "./pickguardOptions";
+import { buildMakerGuideText } from "./makerGuide";
 
 export type DesignPackDetails = {
   prompt: string;
@@ -75,6 +76,8 @@ export function buildDesignPackReadme(input: PreparedDesignPack): string {
     "No physical pickguard, printing or manufacturing service is included.",
     "AI generated the artwork. Review the result before using it, and only supply reference images you have permission to use.",
     "",
+    buildMakerGuideText({ shape: labels.shape, layout: labels.layout }),
+    "",
     "GuitarCanvas | https://guitarcanvas.net/",
   ].join("\n");
 }
@@ -94,7 +97,7 @@ function pdfLabel(value: string, fallback: string) {
   return /^[\x20-\x7E]*$/.test(ascii) ? ascii : fallback;
 }
 
-export async function buildDesignReferencePdf(input: PreparedDesignPack, options: { sampleTitle?: string } = {}): Promise<Uint8Array> {
+export async function buildDesignReferencePdf(input: PreparedDesignPack, options: { sampleTitle?: string; standalone?: boolean } = {}): Promise<Uint8Array> {
   const { jsPDF } = await import("jspdf");
   const labels = designPackLabels(input);
   const pdf = new jsPDF({ unit: "mm", format: "a4", compress: true });
@@ -135,13 +138,17 @@ export async function buildDesignReferencePdf(input: PreparedDesignPack, options
 
   header("Your final artwork", options.sampleTitle
     ? `${options.sampleTitle} / GuitarCanvas public sample illustration. The complete artwork is available as a PNG.`
-    : "AI-generated artwork. The original PNG is included separately in this pack.");
+    : options.standalone
+      ? "AI-generated artwork. Download the original image separately from the designer."
+      : "AI-generated artwork. The original PNG is included separately in this pack.");
   imageInBox(input.artworkPreview ?? input.artwork, 57, 174);
   note(`Original artwork: ${input.artwork.width} x ${input.artwork.height} pixels.`, 241);
   const style = pdfLabel(labels.style, "Custom direction").slice(0, 60);
   const styleNote = options.sampleTitle
     ? `Style: ${style}. Sample placement is shown on page 2.`
-    : `Style: ${style}. Your full prompt${input.revision ? " and revision request are" : " is"} saved in README.txt.`;
+    : options.standalone
+      ? `Style: ${style}. Your pickguard placement is shown on page 2.`
+      : `Style: ${style}. Your full prompt${input.revision ? " and revision request are" : " is"} saved in README.txt.`;
   note(styleNote, 248);
   note("Use the original PNG when sharing the design with a maker. This PDF is sized to the page for convenient viewing.", 260);
 
@@ -249,24 +256,38 @@ export async function getMockupDataUrl({ photo, guard, stickerTransform }: {
   return canvas.toDataURL("image/jpeg", 0.94);
 }
 
-export async function downloadDesignPack(input: DesignPackInput): Promise<void> {
+async function prepareDesignPack(input: DesignPackInput): Promise<PreparedDesignPack> {
   const artwork = await convertImage(input.artworkUrl, "image/png");
   const guard = input.guard;
   const mockup = input.mockupDataUrl ? await convertImage(input.mockupDataUrl, "image/jpeg") : undefined;
-  const prepared: PreparedDesignPack = {
+  return {
     ...input, artwork, guard, mockup,
     artworkPreview: await convertImage(artwork.dataUrl, "image/jpeg", 1400),
     guardPreview: await convertImage(guard.dataUrl, "image/png", 1400),
     mockupPreview: mockup ? await convertImage(mockup.dataUrl, "image/jpeg", 1600) : undefined,
   };
-  const zip = await buildDesignPack(prepared);
-  const blob = new Blob([new Uint8Array(zip)], { type: "application/zip" });
+}
+
+function downloadFile(bytes: Uint8Array, type: string, filename: string) {
+  const blob = new Blob([new Uint8Array(bytes)], { type });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = "guitarcanvas-ai-design-pack.zip";
+  link.download = filename;
   document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  try { link.click(); }
+  finally {
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  }
+}
+
+export async function downloadDesignPack(input: DesignPackInput): Promise<void> {
+  const zip = await buildDesignPack(await prepareDesignPack(input));
+  downloadFile(zip, "application/zip", "guitarcanvas-ai-design-pack.zip");
+}
+
+export async function downloadDesignReferencePdf(input: DesignPackInput): Promise<void> {
+  const pdf = await buildDesignReferencePdf(await prepareDesignPack(input), { standalone: true });
+  downloadFile(pdf, "application/pdf", "guitarcanvas-design-reference.pdf");
 }

@@ -13,13 +13,18 @@
   "r2_buckets": [{ "binding": "AI_IMAGES", "bucket_name": "guitarcanvas-ai" }],
   "services": [{ "binding": "AI_PREVIEW", "service": "guitarcanvas-image-preview" }],
   "vars": {
-    "AI_ENABLED": "false",
-    "AI_DAILY_IMAGE_LIMIT": "0",
+    "GOOGLE_AUTH_ENABLED": "true",
+    "PAYMENTS_ENABLED": "true",
+    "AI_ENABLED": "true",
+    "AI_DAILY_IMAGE_LIMIT": "100",
+    "STRIPE_ACCOUNT_ID": "acct_1UiFqhEMtEhDAif0",
+    "STRIPE_PRICE_ID": "price_1UiGHQEMtEhDAif0UNgUGjBX",
+    "STRIPE_EXPECT_LIVE": "true",
     "OPENAI_BASE_URL": "https://api.tu-zi.com/v1"
   },
   "env": {
     "preview": {
-      "vars": { "AI_ENABLED": "false", "AI_DAILY_IMAGE_LIMIT": "0", "OPENAI_BASE_URL": "https://api.tu-zi.com/v1" },
+      "vars": { "PAYMENTS_ENABLED": "false", "AI_ENABLED": "false", "AI_DAILY_IMAGE_LIMIT": "0", "OPENAI_BASE_URL": "https://api.tu-zi.com/v1" },
       "d1_databases": [],
       "r2_buckets": [],
       "services": []

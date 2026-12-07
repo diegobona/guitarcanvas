@@ -3,3 +3,18 @@
 OPENAI_API_KEY=
 # Set a random 32-byte secret to pseudonymize daily visitor limits.
 AI_SESSION_SECRET=
+
+# Server-side Stripe configuration. Keep test/live credentials and prices separate.
+STRIPE_SECRET_KEY=
+STRIPE_PRICE_ID=
+STRIPE_ACCOUNT_ID=
+STRIPE_WEBHOOK_SECRET=
+STRIPE_EXPECT_LIVE=true
+PAYMENTS_ENABLED=false
+AI_ENABLED=false
+AI_DAILY_IMAGE_LIMIT=0
+
+# Google OAuth Web application; server-side only.
+GOOGLE_AUTH_ENABLED=true
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=

@@ -1,15 +1,20 @@
 "use client";
 
-import Link from "next/link";
-import { ChevronDown, Download, ImagePlus, LoaderCircle, RefreshCw, RotateCcw, Sparkles, X } from "lucide-react";
+import { ChevronDown, Download, ImagePlus, LoaderCircle, RefreshCw, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { DesignPackSamples } from "./DesignPackSamples";
+import { InspirationGallery } from "./InspirationGallery";
+import { MakerGuide } from "./MakerGuide";
+import { PaidDesignControls } from "./PaidDesignControls";
+import type { PaidDesign } from "@/lib/payments/contracts";
+import { LocalGenerationButton } from "./LocalGenerationButton";
 import { StudioPicker } from "./StudioPicker";
 import { EditorCanvas } from "@/components/pickguard/EditorCanvas";
 import { defaultArtworkPlacement, designStyles, type AiSession, type ArtworkPlacement, type DesignStyle, type PickupLayout } from "@/lib/ai/contracts";
 import { prepareUpload, readAiSession } from "@/lib/ai/client";
 import { getArtworkGuard } from "@/lib/ai/artwork";
-import { downloadDesignPack, getMockupDataUrl } from "@/lib/ai/designPack";
+import { downloadDesignPack, downloadDesignReferencePdf, getMockupDataUrl } from "@/lib/ai/designPack";
+import { designPackGenerationSummary, designPackPrice } from "@/lib/ai/offer";
 import { getInitialStickerTransform, type RenderedStickerTransform, type StickerTransform, type UploadedPhoto } from "@/lib/pickguard/geometry";
 import { aiPickguardShapes, getAiPickguardShape, getAiPickupLayout, normalizeAiPickupLayout, type AiPreviewShape as PreviewShape } from "@/lib/ai/pickguardOptions";
 import { getTemplateById } from "@/lib/pickguard/templates";
@@ -42,22 +47,31 @@ export function AiDesignStudio() {
     return { ...draft, shape, layout: normalizeAiPickupLayout(shape, draft.layout) };
   });
   const [session, setSession] = useState<AiSession | null>(() => savedSession);
+  const [localArtwork, setLocalArtwork] = useState<{ url: string; previewUrl?: string; filename: string; id: string; prompt: string; style: DesignStyle; paid?: boolean } | null>(null);
+  const [localGenerating, setLocalGenerating] = useState(false);
+  const [paidGenerating, setPaidGenerating] = useState(false);
+  const generating = localGenerating || paidGenerating;
   const [historyOpen, setHistoryOpen] = useState(false);
   const [checking, setChecking] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [guard, setGuard] = useState<UploadedPhoto | null>(null);
   const [guardReadyKey, setGuardReadyKey] = useState("");
-  const [guardError, setGuardError] = useState<string | null>(null);
+  const [guardFailure, setGuardFailure] = useState<{ key: string; message: string } | null>(null);
   const [previewAttempt, setPreviewAttempt] = useState(0);
   const [previewMode, setPreviewMode] = useState<"guard" | "guitar">("guard");
   const [renderedTransform, setRenderedTransform] = useState<RenderedStickerTransform | null>(null);
   const [uploading, setUploading] = useState<"reference" | "guitar" | null>(null);
-  const [exporting, setExporting] = useState(false);
+  const [exportKind, setExportKind] = useState<"zip" | "pdf" | "png" | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const exporting = exportKind !== null;
   const alive = useRef(false);
   const promptEdited = useRef(savedDraft !== undefined);
   const purchaseDialog = useRef<HTMLDialogElement>(null);
   const refInput = useRef<HTMLInputElement>(null);
   const guitarInput = useRef<HTMLInputElement>(null);
+  const localResult = useRef<HTMLElement>(null);
+  const revealedArtwork = useRef<string | null>(null);
+  const sampleDisclosure = useRef<HTMLDetailsElement>(null);
 
   const patch = useCallback((values: Partial<Draft>) => {
     if ("prompt" in values || "style" in values) promptEdited.current = true;
@@ -127,22 +141,52 @@ export function AiDesignStudio() {
 
   const selected = session?.designs.find(design => design.id === draft.selectedId && design.status === "complete") ?? session?.designs.find(design => design.status === "complete");
   const selectedShape = getAiPickguardShape(draft.shape);
-  const previewUrl = selected?.previewUrl ?? selected?.imageUrl;
-  const guardKey = `${selected?.id ?? ""}:${draft.shape}:${draft.layout}:${JSON.stringify(draft.placement)}`;
+  const previewUrl = localArtwork?.previewUrl ?? localArtwork?.url ?? (historyOpen ? selected?.previewUrl ?? selected?.imageUrl : undefined);
+  const guardKey = JSON.stringify([previewUrl, draft.shape, draft.layout, draft.placement]);
   const guardReady = Boolean(guard && guardReadyKey === guardKey);
+  const guardError = guardFailure?.key === guardKey ? guardFailure.message : null;
+
+  const showLocalArtwork = useCallback((image: Blob, filename: string) => {
+    setLocalArtwork({ url: URL.createObjectURL(image), filename, id: crypto.randomUUID(), prompt: draft.prompt, style: draft.style });
+    patch({ placement: defaultArtworkPlacement });
+    setPreviewMode("guard");
+    setRenderedTransform(null);
+    setError(null);
+    setExportError(null);
+  }, [patch, draft.prompt, draft.style]);
+
+  const showPaidArtwork = useCallback((design: PaidDesign) => {
+    if (!design.imageUrl) return;
+    setLocalArtwork({ url: design.imageUrl, previewUrl: design.previewUrl, filename: `guitarcanvas-${design.id}`, id: design.id, prompt: design.prompt, style: design.style, paid: true });
+    patch({ placement: defaultArtworkPlacement });
+    setPreviewMode("guard"); setRenderedTransform(null); setExportError(null);
+  }, [patch]);
 
   useEffect(() => {
-    if (!historyOpen || !previewUrl) return;
+    if (!localArtwork) return;
+    return () => { if (localArtwork.url.startsWith("blob:")) URL.revokeObjectURL(localArtwork.url); };
+  }, [localArtwork]);
+
+  function revealLocalResult() {
+    const section = localResult.current;
+    if (!localArtwork || !section || revealedArtwork.current === localArtwork.url) return;
+    revealedArtwork.current = localArtwork.url;
+    section.focus({ preventScroll: true });
+    section.scrollIntoView({ behavior: "instant", block: "start" });
+  }
+
+  useEffect(() => {
+    if (!previewUrl) return;
     let current = true;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      setGuardError(null);
+      setGuardFailure(null);
       getArtworkGuard(draft.shape, previewUrl, draft.placement, draft.layout, "preview", controller.signal).then(result => {
-        if (current) { setGuard(result); setGuardReadyKey(guardKey); setGuardError(null); }
-      }).catch(failure => { if (current) setGuardError(errorText(failure)); });
+        if (current) { setGuard(result); setGuardReadyKey(guardKey); }
+      }).catch(failure => { if (current) setGuardFailure({ key: guardKey, message: errorText(failure) }); });
     }, 120);
     return () => { current = false; controller.abort(); window.clearTimeout(timer); };
-  }, [historyOpen, previewUrl, draft.shape, draft.layout, draft.placement, guardKey, previewAttempt]);
+  }, [previewUrl, draft.shape, draft.layout, draft.placement, guardKey, previewAttempt]);
 
   function requestGeneration() {
     if (draft.prompt.trim().length < 10) {
@@ -165,16 +209,36 @@ export function AiDesignStudio() {
     finally { setUploading(null); }
   }
 
-  async function download() {
-    if (!selected?.imageUrl || !guard || !guardReady || exporting) return;
-    setExporting(true);
-    setError(null);
+  async function download(format: "zip" | "pdf" = "zip") {
+    const artworkUrl = localArtwork?.url ?? selected?.imageUrl;
+    const designId = localArtwork?.id ?? selected?.id;
+    if (!artworkUrl || !designId || !guardReady || exporting || uploading || generating) return;
+    setExportKind(format);
+    setExportError(null);
     try {
-      const exportGuard = await getArtworkGuard(draft.shape, selected.imageUrl, draft.placement, draft.layout, "export");
+      const exportGuard = await getArtworkGuard(draft.shape, artworkUrl, draft.placement, draft.layout, "export");
       const mockupDataUrl = draft.photo ? await getMockupDataUrl({ photo: draft.photo, guard: exportGuard, stickerTransform: renderedTransform ?? draft.transform }) : undefined;
-      await downloadDesignPack({ artworkUrl: selected.imageUrl, guard: exportGuard, mockupDataUrl, prompt: session?.prompt ?? draft.prompt, style: session?.style ?? draft.style, shape: draft.shape, layout: draft.layout, placement: draft.placement, designId: selected.id, revision: selected.slot === 3 ? session?.revisionPrompt ?? draft.revision : undefined });
-    } catch (failure) { setError(errorText(failure)); }
-    finally { setExporting(false); }
+      const save = format === "pdf" ? downloadDesignReferencePdf : downloadDesignPack;
+      await save({ artworkUrl, guard: exportGuard, mockupDataUrl,
+        prompt: localArtwork?.prompt ?? session?.prompt ?? draft.prompt, style: localArtwork?.style ?? session?.style ?? draft.style,
+        shape: draft.shape, layout: draft.layout, placement: draft.placement, designId,
+        revision: !localArtwork && selected?.slot === 3 ? session?.revisionPrompt ?? draft.revision : undefined });
+    } catch (failure) { setExportError(errorText(failure)); }
+    finally { setExportKind(null); }
+  }
+
+  async function downloadLocalGuard() {
+    if (!localArtwork || !guardReady || exporting || uploading || generating) return;
+    setExportKind("png");
+    setExportError(null);
+    try {
+      const png = await getArtworkGuard(draft.shape, localArtwork.url, draft.placement, draft.layout, "export");
+      const link = document.createElement("a");
+      link.href = png.dataUrl;
+      link.download = `pickguard-${draft.shape}-${draft.layout}.png`;
+      link.click();
+    } catch (failure) { setExportError(errorText(failure)); }
+    finally { setExportKind(null); }
   }
 
   const moveGuard = useCallback((transform: StickerTransform) => patch({ transform }), [patch]);
@@ -190,19 +254,65 @@ export function AiDesignStudio() {
     void refresh();
   };
   const expiresLabel = session ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(session.expiresAt) : "";
+  const localPreview = Boolean(localArtwork);
+  const localLanguage = Boolean(localArtwork && !localArtwork.paid);
+  const pickupLabel = getAiPickupLayout(draft.shape, draft.layout).label;
+  const previewLoading = generating || Boolean(previewUrl && !guardReady && !guardError);
+  const previewNotice = previewLoading && (
+    <span className={styles.loading} role="status"><LoaderCircle className={styles.spin} size={18} aria-hidden />
+      {paidGenerating ? "Generating your design…" : localGenerating ? "正在生成图案…" : localLanguage ? "正在更新护板预览…" : "Updating preview…"}
+    </span>
+  );
+  const artworkPreview = (
+    <div className={styles.preview} aria-busy={previewLoading}>
+      <input ref={guitarInput} className={styles.fileInput} type="file" accept="image/jpeg,image/png" aria-label="Upload your guitar photo"
+        onChange={event => { void upload(event.target.files?.[0], "guitar"); event.currentTarget.value = ""; }} />
+      <div className={styles.previewToolbar}>
+        <div className={styles.viewTabs} aria-label="Preview view">
+          <button type="button" aria-pressed={previewMode === "guard"} onClick={() => setPreviewMode("guard")}>{localLanguage ? "护板" : "Pickguard"}</button>
+          <button type="button" disabled={!previewUrl} aria-pressed={previewMode === "guitar"} onClick={() => setPreviewMode("guitar")}>{localLanguage ? "放到我的吉他上" : "On my guitar"}</button>
+        </div>
+        {previewMode === "guitar" && draft.photo && <button className={styles.changePhoto} type="button" disabled={Boolean(uploading)} onClick={() => guitarInput.current?.click()}><ImagePlus size={16} aria-hidden />{localLanguage ? "更换照片" : uploading ? "Preparing…" : "Change photo"}</button>}
+      </div>
+      {previewMode === "guard" ? (
+        <div className={styles.guardStage}>
+          {guardReady && guard && <img src={guard.dataUrl} onLoad={localArtwork ? revealLocalResult : undefined}
+            alt={localLanguage ? `${selectedShape.label} 护板效果，${pickupLabel}` : `${selected ? designName(selected.slot) : "Design"} on a ${selectedShape.label} pickguard`} />}
+          {previewNotice}
+        </div>
+      ) : draft.photo ? <>
+        <EditorCanvas photo={draft.photo} pickguardPhoto={guardReady ? guard : null} template={unusedPatternTemplate} design={null}
+          transform={draft.transform} stickerTransform={draft.transform} stringOverlay={null}
+          onTransformChange={moveGuard} onStickerTransformChange={moveGuard} onStringOverlayChange={noChange}
+          onPreviewStageChange={setStage} onRenderedStickerTransformChange={setRenderedTransform} />
+        <p className={styles.previewFooter}>{localLanguage ? "拖动护板可调整它在照片中的位置。" : "Drag the guard to position it. Your photo stays in this browser."}</p>
+        {previewNotice}
+      </> : (
+        <div className={styles.photoEmpty}>
+          <ImagePlus size={32} aria-hidden /><h3>{localLanguage ? "试装到你的吉他上" : "Try it on your guitar"}</h3>
+          <p>{localLanguage ? "请让手机与琴身平行，从正上方拍摄。" : "Shoot straight on, with your phone parallel to the guitar. No angled shots."}</p>
+          <button className={styles.secondary} type="button" disabled={Boolean(uploading)} onClick={() => guitarInput.current?.click()}>{localLanguage ? "上传吉他照片" : uploading ? "Preparing…" : "Upload guitar photo"}</button>
+          <small>{localLanguage ? "照片仅在当前浏览器中使用。" : "Your photo stays in this browser."}</small>
+        </div>
+      )}
+      {guardError && <div className={styles.error} role="alert">{guardError} <button className={styles.textButton} type="button" onClick={() => setPreviewAttempt(value => value + 1)}>{localLanguage ? "重新预览" : "Retry preview"}</button></div>}
+    </div>
+  );
 
   return (
     <main className={styles.page}>
       <header className={styles.intro}>
         <h1>AI pickguard designer</h1>
-        <a className={styles.sampleJump} href="#design-pack-samples">See sample files &darr;</a>
+        <a className={styles.sampleJump} href={localArtwork ? "#local-sample-files" : "#design-pack-samples"}
+          onClick={() => { if (sampleDisclosure.current) sampleDisclosure.current.open = true; }}>See sample files &darr;</a>
+        <p>Upload a photo of your guitar, try finishes in the visualizer, and download print-ready artwork files — then take them to any pickguard maker.</p>
       </header>
 
       <div className={styles.workspace}>
         <aside className={styles.brief} aria-labelledby="brief-title">
           <h2 id="brief-title">Describe your design</h2>
           <fieldset disabled={Boolean(uploading)} className={styles.fields}>
-            <label className={styles.label}>AI prompt<textarea className={styles.promptArea} maxLength={1200} rows={6} placeholder="Describe the pattern you want: midnight blue, gold Japanese waves, bold flowing lines…" value={draft.prompt} onChange={event => patch({ prompt: event.target.value })} /></label>
+            <label className={styles.label}>AI prompt<textarea id="design-prompt" className={styles.promptArea} maxLength={1200} rows={6} placeholder="Describe the pattern you want: midnight blue, gold Japanese waves, bold flowing lines…" value={draft.prompt} onChange={event => patch({ prompt: event.target.value })} /></label>
             <StudioPicker<DesignStyle>
               label="Style"
               variant="style"
@@ -242,15 +352,52 @@ export function AiDesignStudio() {
           </fieldset>
           {error && <p className={styles.error} role="alert">{error}</p>}
           <div className={styles.promptActions}>
-            <button className={styles.primary} type="button" disabled={Boolean(uploading)} onClick={requestGeneration}><Sparkles size={18} aria-hidden />Generate with AI</button>
-            <p className={styles.limit}>$19 / design pack · Purchase required</p>
-            <p className={styles.privacy}>Coming soon. No payment is taken today.</p>
+            <PaidDesignControls prompt={draft.prompt} style={draft.style} referenceDataUrl={draft.reference?.dataUrl}
+              disabled={Boolean(uploading) || exporting || generating} onSelected={showPaidArtwork}
+              onBusyChange={setPaidGenerating} onUnavailable={requestGeneration} />
+            {process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_GUITARCANVAS_LOCAL_AI === "1" ? (
+              <LocalGenerationButton prompt={draft.prompt} style={draft.style}
+                referenceDataUrl={draft.reference?.dataUrl} disabled={Boolean(uploading) || exporting || paidGenerating}
+                onGenerated={showLocalArtwork} onGeneratingChange={setLocalGenerating} />
+            ) : null}
           </div>
         </aside>
 
-        <div className={styles.canvasArea}>
-          <DesignPackSamples />
-          {session && (
+        <div className={localArtwork ? `${styles.canvasArea} ${styles.resultArea}` : styles.canvasArea}>
+          {localPreview && <section className={styles.generatedResult} ref={localResult} tabIndex={-1} aria-labelledby="local-pickguard-heading">
+            <header className={styles.resultHeader}>
+              <h2 id="local-pickguard-heading">{localArtwork?.paid ? "Your pickguard design" : "护板预览"}</h2>
+              <p>{selectedShape.label} · {pickupLabel}</p>
+            </header>
+            {artworkPreview}
+            {localArtwork && <div aria-busy={exporting}>
+              <div className={styles.resultFiles}>
+                <button type="button" className={styles.primary} disabled={!guardReady || exporting || localGenerating || Boolean(uploading)} onClick={() => void download("zip")}>
+                  {exportKind === "zip" ? <LoaderCircle className={styles.spin} size={16} aria-hidden /> : <Download size={16} aria-hidden />}
+                  {localArtwork.paid ? (exportKind === "zip" ? "Preparing ZIP…" : "Download design pack ZIP") : (exportKind === "zip" ? "正在准备 ZIP…" : "下载完整设计包 ZIP")}
+                </button>
+                <button type="button" className={styles.secondary} disabled={!guardReady || exporting || localGenerating || Boolean(uploading)} onClick={() => void download("pdf")}>
+                  {exportKind === "pdf" ? <LoaderCircle className={styles.spin} size={16} aria-hidden /> : <Download size={16} aria-hidden />}
+                  {localArtwork.paid ? (exportKind === "pdf" ? "Preparing PDF…" : "Download PDF") : (exportKind === "pdf" ? "正在准备 PDF…" : "下载 PDF")}
+                </button>
+                <button type="button" className={styles.textButton} disabled={!guardReady || exporting || localGenerating || Boolean(uploading)} onClick={() => void downloadLocalGuard()}>
+                  {localArtwork.paid ? (exportKind === "png" ? "Preparing PNG…" : "Download transparent PNG") : (exportKind === "png" ? "正在准备 PNG…" : "下载透明护板 PNG")}
+                </button>
+                <a className={styles.textButton} href={localArtwork.url} download={localArtwork.filename}>{localArtwork.paid ? "Download original" : "下载原图"}</a>
+              </div>
+              <p className={styles.downloadContents}>{localArtwork.paid ? `Original artwork, transparent PNG, reference PDF and maker instructions${draft.photo ? ", plus your guitar mockup JPG." : ". Add a guitar photo to include a mockup JPG."}` : <>包含原图、透明护板 PNG、参考 PDF 和说明文件{draft.photo ? "，以及吉他试装 JPG。" : "。上传吉他照片后，还会包含试装 JPG。"}</>}</p>
+              <p className={styles.fitNote}>{localArtwork.paid ? "The PDF shows your design and placement. It is not a 1:1 cutting or drilling template." : "PDF 展示图案和护板效果，供打印参考；不是 1:1 裁切或钻孔模板。"}</p>
+              {exportError && <p className={styles.error} role="alert">{exportError}</p>}
+            </div>}
+          </section>}
+          {localArtwork && <MakerGuide shape={selectedShape.label} layout={pickupLabel} />}
+          {localArtwork ? (
+            <details key={localArtwork.url} id="local-sample-files" className={styles.sampleDisclosure} ref={sampleDisclosure}>
+              <summary>See sample files <ChevronDown size={16} aria-hidden /></summary>
+              <DesignPackSamples />
+            </details>
+          ) : <><DesignPackSamples /><MakerGuide shape={selectedShape.label} layout={pickupLabel} /></>}
+          {session && !localPreview && (
             <details className={styles.yourFiles} onToggle={event => setHistoryOpen(event.currentTarget.open)}>
               <summary>Your saved designs <ChevronDown size={16} aria-hidden /></summary>
               {historyOpen && <div className={styles.savedFilesBody}>
@@ -273,18 +420,7 @@ export function AiDesignStudio() {
                     <RefreshCw size={14} aria-hidden />Refresh
                   </button>
                 </div>
-                <div className={styles.preview} aria-busy={Boolean(selected && !guardReady && !guardError)}>
-                  {selected ? <>
-                    <input ref={guitarInput} className={styles.fileInput} type="file" accept="image/jpeg,image/png" aria-label="Upload your guitar photo" onChange={event => { void upload(event.target.files?.[0], "guitar"); event.currentTarget.value = ""; }} />
-                    <div className={styles.previewToolbar}><div className={styles.viewTabs} aria-label="Preview view"><button type="button" aria-pressed={previewMode === "guard"} onClick={() => setPreviewMode("guard")}>Pickguard</button><button type="button" aria-pressed={previewMode === "guitar"} onClick={() => setPreviewMode("guitar")}>On my guitar</button></div>{previewMode === "guitar" && draft.photo && <button className={styles.changePhoto} type="button" disabled={Boolean(uploading)} onClick={() => guitarInput.current?.click()}><ImagePlus size={16} aria-hidden />{uploading ? "Preparing…" : "Change photo"}</button>}</div>
-                    {previewMode === "guitar" ? draft.photo ? <>
-                      <EditorCanvas photo={draft.photo} pickguardPhoto={guardReady ? guard : null} template={unusedPatternTemplate} design={null} transform={draft.transform} stickerTransform={draft.transform} stringOverlay={null} onTransformChange={moveGuard} onStickerTransformChange={moveGuard} onStringOverlayChange={noChange} onPreviewStageChange={setStage} onRenderedStickerTransformChange={setRenderedTransform} />
-                      <p className={styles.previewFooter}>Drag the guard to position it. Your photo stays in this browser.</p>
-                      {!guardReady && !guardError && <span className={styles.loading}><LoaderCircle className={styles.spin} size={18} aria-hidden />Updating preview…</span>}
-                    </> : <div className={styles.photoEmpty}><ImagePlus size={32} aria-hidden /><h3>Try it on your guitar</h3><p>Shoot straight on, with your phone parallel to the guitar. No angled shots.</p><button className={styles.secondary} type="button" disabled={Boolean(uploading)} onClick={() => guitarInput.current?.click()}>{uploading ? "Preparing…" : "Upload guitar photo"}</button><small>Your photo stays in this browser.</small></div> : <div className={styles.guardStage}>{guard && <img src={guard.dataUrl} alt={`${designName(selected.slot)} on a ${selectedShape.label} pickguard`} />}{!guardReady && !guardError && <span className={styles.loading}><LoaderCircle className={styles.spin} size={18} aria-hidden />Updating preview…</span>}</div>}
-                    {guardError && <div className={styles.error} role="alert">{guardError} <button className={styles.textButton} type="button" onClick={refreshDesigns}>Retry preview</button></div>}
-                  </> : <p className={styles.noSavedFiles}>{hasPending ? "Your previous design is still being prepared." : "No finished designs are available in this session."}</p>}
-                </div>
+                {selected ? artworkPreview : <p className={styles.noSavedFiles}>{hasPending ? "Your previous design is still being prepared." : "No finished designs are available in this session."}</p>}
                 <p className={styles.fitNote}>Visual preview · not a 1:1 cutting template.</p>
                 {selected && <details className={styles.adjustments}><summary>Position artwork <ChevronDown size={16} aria-hidden /></summary><div className={styles.sliders}>{([
                   ["x", "Move horizontally", -0.5, 0.5, 0.01], ["y", "Move vertically", -0.5, 0.5, 0.01], ["scale", "Artwork size", 1, 3, 0.01], ["rotation", "Artwork rotation", -180, 180, 1],
@@ -293,8 +429,10 @@ export function AiDesignStudio() {
 
                 {selected && <div className={styles.downloadBar}>
                   <div className={styles.downloadInfo}><strong>Your design pack</strong><p>Original artwork · transparent PNG · PDF{draft.photo ? " · guitar mockup" : ""}</p></div>
-                  <button className={styles.primary} type="button" disabled={!guardReady || exporting || Boolean(uploading)} onClick={() => void download()}>{exporting ? <LoaderCircle className={styles.spin} size={17} aria-hidden /> : <Download size={17} aria-hidden />}{exporting ? "Preparing ZIP…" : "Download ZIP"}</button>
+                  <button className={styles.secondary} type="button" disabled={!guardReady || exporting || Boolean(uploading)} onClick={() => void download("pdf")}>{exportKind === "pdf" ? "Preparing PDF…" : "Download PDF"}</button>
+                  <button className={styles.primary} type="button" disabled={!guardReady || exporting || Boolean(uploading)} onClick={() => void download()}>{exportKind === "zip" ? <LoaderCircle className={styles.spin} size={17} aria-hidden /> : <Download size={17} aria-hidden />}{exportKind === "zip" ? "Preparing ZIP…" : "Download ZIP"}</button>
                 </div>}
+                {exportError && <p className={styles.error} role="alert">{exportError}</p>}
                 <p className={styles.sessionMeta}>Files available until <time dateTime={new Date(session.expiresAt).toISOString()}>{expiresLabel}</time></p>
               </div>}
             </details>
@@ -305,17 +443,24 @@ export function AiDesignStudio() {
         <div className={styles.purchaseContent}>
           <button className={styles.purchaseClose} type="button" aria-label="Close purchase details" onClick={() => purchaseDialog.current?.close()}><X size={20} aria-hidden /></button>
           <h2 id="purchase-title">AI design pack</h2>
-          <p className={styles.purchasePrice}><strong>$19</strong><span>USD &middot; one-time price</span></p>
-          <p>Compare three AI designs and refine one. Your chosen design comes with the original artwork, a transparent PNG and a printable PDF.</p>
+          <p className={styles.purchasePrice}><strong>{designPackPrice}</strong><span>USD &middot; one-time price</span></p>
+          <p>{designPackGenerationSummary} Your chosen design comes with the original artwork, a transparent PNG and a printable reference PDF.</p>
           <a className={styles.offerSamples} href="#design-pack-samples" onClick={() => purchaseDialog.current?.close()}>
             <span className={styles.offerCutout}><img src="/samples/design-pack/pickguard.webp" alt="" /></span>
             <span className={styles.offerPages}><img src="/samples/design-pack/pdf-2.webp" alt="" /></span>
             <strong>View sample files &darr;</strong>
           </a>
-          <div className={styles.purchaseStatus} id="purchase-status"><strong>Coming soon</strong><p>AI generation requires a purchase. Sales are not open yet, so no payment will be taken.</p></div>
-          <div className={styles.purchaseActions}><button className={styles.secondary} type="button" onClick={() => purchaseDialog.current?.close()}>Keep editing</button><Link className={styles.primary} href="/design-pack/">Design pack details</Link></div>
+          <div className={styles.purchaseStatus} id="purchase-status"><strong>Checkout temporarily unavailable</strong><p>Please refresh the page or try again shortly.</p></div>
+          <div className={styles.purchaseActions}><button className={styles.secondary} type="button" onClick={() => purchaseDialog.current?.close()}>Keep editing</button><button className={styles.primary} type="button" onClick={() => window.location.reload()}>Refresh page</button></div>
         </div>
       </dialog>
+      <InspirationGallery disabled={generating || exporting || Boolean(uploading)} onChoose={example => {
+        const shape = getAiPickguardShape(example.shape);
+        patch({ shape: shape.id, layout: shape.defaultLayout, prompt: example.prompt, style: example.style });
+        setRenderedTransform(null);
+        document.getElementById("brief-title")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+        document.getElementById("design-prompt")?.focus({ preventScroll: true });
+      }} />
       <footer className={styles.scope}>AI-generated digital artwork. Printing and physical pickguards are not included.</footer>
     </main>
   );

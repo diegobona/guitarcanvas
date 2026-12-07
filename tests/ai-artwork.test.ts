@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { inflateSync } from "node:zlib";
 import { unzipSync, strFromU8 } from "fflate";
 import { getArtworkPickupOpenings, getArtworkRenderPlan, normalizeArtworkPlacement } from "../lib/ai/artwork";
 import { buildDesignPack, buildDesignPackReadme, buildDesignReferencePdf, decodeImageDataUrl, type PreparedDesignPack } from "../lib/ai/designPack";
@@ -17,6 +18,14 @@ const input: PreparedDesignPack = {
   designId: "sample-design",
   revision: "金色少一点",
 };
+
+function pdfTextContent(pdf: Uint8Array): string {
+  const source = Buffer.from(pdf).toString("latin1");
+  return [...source.matchAll(/\bstream\r?\n([\s\S]*?)\r?\nendstream/g)].map(match => {
+    try { return inflateSync(Buffer.from(match[1], "latin1")).toString("latin1"); }
+    catch { return match[1]; }
+  }).join("\n");
+}
 
 describe("AI artwork placement", () => {
   it("keeps every canvas corner inside the source image across rotation, pan and aspect ratios", () => {
@@ -91,6 +100,24 @@ describe("AI design pack files", () => {
   it("adds a third reference page when a guitar mockup is provided", async () => {
     const pdf = await buildDesignReferencePdf({ ...input, mockup: input.artwork });
     assert.equal((Buffer.from(pdf).toString("latin1").match(/\/Type \/Page\b/g) ?? []).length, 3);
+  });
+
+  it("makes a standalone PDF describe separate downloads without claiming a README is attached", async () => {
+    const pdf = await buildDesignReferencePdf(input, { standalone: true });
+    const text = pdfTextContent(pdf);
+    assert.match(text, /Download the original image separately/);
+    assert.match(text, /Your pickguard placement is shown on page 2/);
+    assert.doesNotMatch(text, /README\.txt|included separately in this pack/);
+    assert.match(text, /Strat-style/);
+    assert.match(text, /1\.50x/);
+    assert.match(text, /25 degrees/);
+    assert.match(text, /NOT 1:1/);
+  });
+
+  it("retains the ZIP's full-prompt instructions in its enclosed PDF", async () => {
+    const files = unzipSync(await buildDesignPack(input));
+    assert.match(pdfTextContent(files["design-reference.pdf"]), /README\.txt/);
+    assert.ok(strFromU8(files["README.txt"]).includes(input.prompt));
   });
 
   it("does not label JPEG bytes as a final PNG", async () => {

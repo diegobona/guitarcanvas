@@ -7,7 +7,7 @@ import { convertV4MiniflareOptions, Miniflare, Response as MiniflareResponse } f
 
 const origin = "https://guitarcanvas.test";
 const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aW0kAAAAASUVORK5CYII=";
-const purchaseMessage = "AI generation requires a design pack. Sales are not open yet.";
+const purchaseMessage = "Open the AI designer to sign in and purchase a design pack.";
 const writePaths = ["/api/ai/session", "/api/ai/generate", "/api/ai/revise"];
 let script: string;
 let migration: string;

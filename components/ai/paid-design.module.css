@@ -1,0 +1,15 @@
+.controls { display: grid; gap: 10px; }
+.primary { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; padding: 12px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; font: inherit; font-weight: 650; cursor: pointer; }
+.primary:disabled { opacity: .55; cursor: wait; }
+.balance { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 5px; font-size: .875rem; }
+.balance span, .note { color: var(--muted); font-size: .75rem; line-height: 1.5; }
+.note { margin: 0; }
+.thumbnails { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; max-height: 230px; overflow: auto; }
+.thumbnails button { padding: 3px; border: 2px solid transparent; border-radius: 7px; background: var(--panel); cursor: pointer; }
+.thumbnails button[aria-pressed="true"] { border-color: var(--accent); }
+.thumbnails img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; }
+.refine { display: flex; align-items: center; gap: 7px; font-size: .8125rem; }
+.error { margin: 0; padding: 10px; border-radius: 7px; background: #f7e8e2; color: #833f2c; font-size: .8125rem; line-height: 1.5; }
+.error button { border: 0; padding: 5px 0; background: transparent; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }

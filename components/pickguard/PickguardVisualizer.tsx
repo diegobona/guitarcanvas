@@ -15,6 +15,7 @@ import { getTemplateById } from "@/lib/pickguard/templates";
 import { generateDesigns } from "@/lib/pickguard/patternGenerator";
 import { finishes, getPreviewGuard, type FinishId, type PreviewShape } from "@/lib/pickguard/previewMaterials";
 import { rememberBriefSelection } from "@/lib/pickguard/briefSelection";
+import { designPackPrice } from "@/lib/ai/offer";
 import {
   exportMockupJpg, exportPrintablePdf, exportSvgPackage, exportTransparentPng,
 } from "@/lib/pickguard/exporters";
@@ -235,7 +236,7 @@ export function PickguardVisualizer() {
             />
             <p className="gc-help">{ownView ? "Drag the guard into place, then adjust its size and angle." : "Use a front-facing JPG or PNG. Your photo stays in this browser."}</p>
           </div>
-          <Link className="gc-pack-link" href={"/design-pack/?" + selection}>View the $19 design pack <ArrowUpRight size={16} aria-hidden /></Link>
+          <Link className="gc-pack-link" href={"/?" + selection + "#design-pack-samples"}>Create AI artwork · {designPackPrice} <ArrowUpRight size={16} aria-hidden /></Link>
         </div>
       </div>
       {ownView && <details className="gc-extra-tools">

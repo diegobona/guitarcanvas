@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
 import { seoLandingPages } from "@/lib/seo/pages";
+import { AccountMenu } from "./AccountMenu";
 
 function Wordmark() {
   return (
@@ -17,10 +17,9 @@ export function SiteHeader() {
       <div className="site-header-inner">
         <Wordmark />
         <nav aria-label="Main navigation">
-          <Link className="preview-nav-link" href="/#preview">Free preview</Link>
-          <Link href="/ai-design/">AI design</Link>
-          <Link className="pack-nav-link" href="/design-pack/">Design pack <ArrowUpRight size={15} aria-hidden="true" /></Link>
+          <Link href="/">AI design</Link>
         </nav>
+        <AccountMenu />
       </div>
     </header>
   );
@@ -34,6 +33,7 @@ export function SiteFooter() {
         {seoLandingPages.map(({ slug, heading }) => (
           <Link key={slug} href={`/${slug}/`}>{heading}</Link>
         ))}
+        <a href="mailto:zw83716@gmail.com">Contact: zw83716@gmail.com</a>
       </nav>
     </footer>
   );

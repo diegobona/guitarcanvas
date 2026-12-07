@@ -23,10 +23,10 @@ export function json(data: unknown, status = 200, headers?: HeadersInit) {
   return new Response(JSON.stringify(data), { status, headers: responseHeaders });
 }
 
-export const PURCHASE_REQUIRED_MESSAGE = "AI generation requires a design pack. Sales are not open yet.";
+export const PURCHASE_REQUIRED_MESSAGE = "Open the AI designer to sign in and purchase a design pack.";
 
 function requireGenerationPurchase(): void {
-  // Fail closed until server-verified payment entitlements are implemented.
+  // Legacy trial routes stay closed; paid generation uses the payments API.
   // AI_ENABLED, an existing trial cookie, or client-supplied paid flags cannot unlock generation.
   throw new HttpError(402, "PURCHASE_REQUIRED", PURCHASE_REQUIRED_MESSAGE);
 }

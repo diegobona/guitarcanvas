@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
 
 import "./globals.css";
@@ -57,6 +58,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
+        <Script src="https://www.pvuv.ai/f.js" strategy="afterInteractive" data-site="DDbZJjDM" data-api="https://in.pvuv.ai" />
         <SiteHeader />
         {children}
         <SiteFooter />
