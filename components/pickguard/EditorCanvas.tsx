@@ -1,6 +1,6 @@
 "use client";
 
-import { RotateCcw } from "lucide-react";
+import { Crop, Minus, Plus, RotateCcw } from "lucide-react";
 import {
   type PointerEvent as ReactPointerEvent,
   useEffect,
@@ -40,6 +40,7 @@ type EditorCanvasProps = {
   onRenderedStickerTransformChange: (transform: RenderedStickerTransform | null) => void;
   onStickerTransformChange: (transform: StickerTransform) => void;
   onStringOverlayChange: (overlay: StringOverlay) => void;
+  onPhotoChange?: (photo: UploadedPhoto) => void;
 };
 
 type DragState = {
@@ -55,6 +56,13 @@ type ResizeState = {
   centerY: number;
   startDistance: number;
   startTransform: StickerTransform;
+};
+
+type PanState = {
+  pointerId: number;
+  startClientX: number;
+  startClientY: number;
+  startPan: Point;
 };
 
 type StringDragState = {
@@ -75,14 +83,24 @@ export function EditorCanvas({
   onRenderedStickerTransformChange,
   onStickerTransformChange,
   onStringOverlayChange,
+  onPhotoChange,
 }: EditorCanvasProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const stickerOverlayRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<DragState | null>(null);
   const resizeRef = useRef<ResizeState | null>(null);
+  const panRef = useRef<PanState | null>(null);
   const stringDragRef = useRef<StringDragState | null>(null);
   const [stageSize, setStageSize] = useState({ width: 900, height: 900 });
   const [interacting, setInteracting] = useState(false);
+  const [viewZoom, setViewZoom] = useState(1);
+  const [viewPan, setViewPan] = useState<Point>({ x: 0, y: 0 });
+  const [cropping, setCropping] = useState(false);
+
+  useEffect(() => {
+    setViewZoom(1);
+    setViewPan({ x: 0, y: 0 });
+  }, [photo?.dataUrl]);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -191,6 +209,7 @@ export function EditorCanvas({
 
   function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     if (!photo) return;
+    event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
     setInteracting(true);
     dragRef.current = {
@@ -203,6 +222,7 @@ export function EditorCanvas({
 
   function handleStickerPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     if (!photo) return;
+    event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
     setInteracting(true);
     dragRef.current = {
@@ -214,14 +234,14 @@ export function EditorCanvas({
   }
 
   function handleCornerPointerDown(event: ReactPointerEvent<HTMLSpanElement>) {
-    const stage = stageRef.current;
-    if (!photo || !stage || !photoFrame) return;
+    const overlay = stickerOverlayRef.current;
+    if (!photo || !overlay) return;
     event.preventDefault();
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
-    const rect = stage.getBoundingClientRect();
-    const centerX = rect.left + photoFrame.x + stickerTransform.x * ratio;
-    const centerY = rect.top + photoFrame.y + stickerTransform.y * ratio;
+    const rect = overlay.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
     const startDistance = Math.max(12, Math.hypot(event.clientX - centerX, event.clientY - centerY));
     setInteracting(true);
     resizeRef.current = {
@@ -239,7 +259,7 @@ export function EditorCanvas({
     event.stopPropagation();
     const maxScale = stickerBase ? Math.max(2.5, photo.width / stickerBase.width) : 2.5;
     const currentDistance = Math.hypot(event.clientX - resize.centerX, event.clientY - resize.centerY);
-    const nextScale = clamp(resize.startTransform.scale * (currentDistance / resize.startDistance), 0.35, maxScale);
+    const nextScale = clamp(resize.startTransform.scale * (currentDistance / resize.startDistance), 0.1, maxScale);
     onStickerTransformChange({
       ...resize.startTransform,
       scale: Math.round(nextScale * 100) / 100,
@@ -253,12 +273,118 @@ export function EditorCanvas({
     }
   }
 
+  function clampPan(pan: Point, zoom: number): Point {
+    const maxPanX = (stageSize.width * (zoom - 1)) / 2;
+    const maxPanY = (stageSize.height * (zoom - 1)) / 2;
+    return {
+      x: clamp(pan.x, -maxPanX, maxPanX),
+      y: clamp(pan.y, -maxPanY, maxPanY),
+    };
+  }
+
+  function updateZoom(nextZoom: number) {
+    const clampedZoom = Math.round(clamp(nextZoom, 1, 3) * 100) / 100;
+    setViewZoom(clampedZoom);
+    setViewPan((previous) => (clampedZoom <= 1 ? { x: 0, y: 0 } : clampPan(previous, clampedZoom)));
+  }
+
+  function handleStagePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!photo || viewZoom <= 1) return;
+    if ((event.target as HTMLElement).closest(".zoom-hud, .pickguard-photo-overlay, .pickguard-overlay, .string-handle")) {
+      return;
+    }
+    event.currentTarget.setPointerCapture(event.pointerId);
+    panRef.current = {
+      pointerId: event.pointerId,
+      startClientX: event.clientX,
+      startClientY: event.clientY,
+      startPan: viewPan,
+    };
+  }
+
+  function handleStagePointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    const pan = panRef.current;
+    if (pan && pan.pointerId === event.pointerId) {
+      setViewPan(clampPan({
+        x: pan.startPan.x + (event.clientX - pan.startClientX),
+        y: pan.startPan.y + (event.clientY - pan.startClientY),
+      }, viewZoom));
+      return;
+    }
+    handleStringPointerMove(event);
+  }
+
+  function handleStagePointerUp(event: ReactPointerEvent<HTMLDivElement>) {
+    if (panRef.current?.pointerId === event.pointerId) {
+      panRef.current = null;
+    }
+    stopStringDrag(event);
+  }
+
+  async function cropToCurrentView() {
+    if (!photo || !photoFrame || !onPhotoChange || viewZoom <= 1 || cropping) return;
+    setCropping(true);
+    try {
+      const cx = stageSize.width / 2;
+      const cy = stageSize.height / 2;
+      const vxMin = cx + (0 - cx - viewPan.x) / viewZoom;
+      const vxMax = cx + (stageSize.width - cx - viewPan.x) / viewZoom;
+      const vyMin = cy + (0 - cy - viewPan.y) / viewZoom;
+      const vyMax = cy + (stageSize.height - cy - viewPan.y) / viewZoom;
+
+      const pxMin = Math.floor(clamp((vxMin - photoFrame.x) / photoFrame.ratio, 0, photo.width));
+      const pxMax = Math.ceil(clamp((vxMax - photoFrame.x) / photoFrame.ratio, 0, photo.width));
+      const pyMin = Math.floor(clamp((vyMin - photoFrame.y) / photoFrame.ratio, 0, photo.height));
+      const pyMax = Math.ceil(clamp((vyMax - photoFrame.y) / photoFrame.ratio, 0, photo.height));
+      const cropW = pxMax - pxMin;
+      const cropH = pyMax - pyMin;
+      if (cropW < 40 || cropH < 40) return;
+
+      const image = new Image();
+      image.src = photo.dataUrl;
+      await image.decode();
+
+      const canvas = document.createElement("canvas");
+      canvas.width = cropW;
+      canvas.height = cropH;
+      const context = canvas.getContext("2d");
+      if (!context) return;
+      context.drawImage(image, pxMin, pyMin, cropW, cropH, 0, 0, cropW, cropH);
+
+      const nextPhoto: UploadedPhoto = {
+        dataUrl: canvas.toDataURL("image/jpeg", 0.94),
+        name: photo.name,
+        width: cropW,
+        height: cropH,
+      };
+      if (pickguardPhoto && stickerBase) {
+        const nextStickerBase = getStickerBaseSize(pickguardPhoto, nextPhoto);
+        const nextScale = clamp(
+          stickerTransform.scale * (stickerBase.width / nextStickerBase.width),
+          0.1,
+          Math.max(2.5, nextPhoto.width / nextStickerBase.width),
+        );
+        onStickerTransformChange({
+          ...stickerTransform,
+          x: clamp(stickerTransform.x - pxMin, 0, cropW),
+          y: clamp(stickerTransform.y - pyMin, 0, cropH),
+          scale: Math.round(nextScale * 100) / 100,
+        });
+      }
+      setViewZoom(1);
+      setViewPan({ x: 0, y: 0 });
+      onPhotoChange(nextPhoto);
+    } finally {
+      setCropping(false);
+    }
+  }
+
   function handlePointerMove(event: ReactPointerEvent<HTMLDivElement>) {
     const drag = dragRef.current;
     if (!photo || !drag || drag.pointerId !== event.pointerId) return;
 
-    const dx = (event.clientX - drag.startClientX) / ratio;
-    const dy = (event.clientY - drag.startClientY) / ratio;
+    const dx = (event.clientX - drag.startClientX) / (ratio * viewZoom);
+    const dy = (event.clientY - drag.startClientY) / (ratio * viewZoom);
     onTransformChange({
       ...drag.startTransform,
       x: drag.startTransform.x + dx,
@@ -270,8 +396,8 @@ export function EditorCanvas({
     const drag = dragRef.current;
     if (!photo || !drag || drag.pointerId !== event.pointerId) return;
 
-    const dx = (event.clientX - drag.startClientX) / ratio;
-    const dy = (event.clientY - drag.startClientY) / ratio;
+    const dx = (event.clientX - drag.startClientX) / (ratio * viewZoom);
+    const dy = (event.clientY - drag.startClientY) / (ratio * viewZoom);
     onStickerTransformChange({
       ...drag.startTransform,
       x: drag.startTransform.x + dx,
@@ -338,12 +464,20 @@ export function EditorCanvas({
         {photo ? (
           <div
             className="editor-stage"
+            data-zoomed={viewZoom > 1 ? "true" : undefined}
             ref={stageRef}
             style={{ aspectRatio: `${photo.width} / ${photo.height}` }}
-            onPointerCancel={stopStringDrag}
-            onPointerMove={handleStringPointerMove}
-            onPointerUp={stopStringDrag}
+            onPointerDown={handleStagePointerDown}
+            onPointerCancel={handleStagePointerUp}
+            onPointerMove={handleStagePointerMove}
+            onPointerUp={handleStagePointerUp}
           >
+            <div
+              className="editor-viewport"
+              style={{
+                transform: `translate(${viewPan.x}px, ${viewPan.y}px) scale(${viewZoom})`,
+              }}
+            >
             <img
               alt="Uploaded guitar"
               className="photo-layer"
@@ -498,6 +632,24 @@ export function EditorCanvas({
                 onHandlePointerDown={handleStringPointerDown}
               />
             ) : null}
+            </div>
+            <div className="zoom-hud" role="group" aria-label="Zoom guitar photo">
+              <button type="button" aria-label="Zoom out" disabled={viewZoom <= 1} onClick={() => updateZoom(viewZoom - 0.5)}>
+                <Minus size={14} aria-hidden />
+              </button>
+              <button type="button" className="zoom-level" aria-label="Reset zoom" onClick={() => updateZoom(1)}>
+                {Math.round(viewZoom * 100)}%
+              </button>
+              <button type="button" aria-label="Zoom in" disabled={viewZoom >= 3} onClick={() => updateZoom(viewZoom + 0.5)}>
+                <Plus size={14} aria-hidden />
+              </button>
+              {viewZoom > 1 && onPhotoChange && (
+                <button type="button" className="crop-view-btn" disabled={cropping} onClick={() => void cropToCurrentView()}>
+                  <Crop size={14} aria-hidden />
+                  {cropping ? "Cropping…" : "Crop to view"}
+                </button>
+              )}
+            </div>
           </div>
         ) : (
           <div className="empty-stage">
@@ -518,7 +670,7 @@ export function EditorCanvas({
           <input
             disabled={!photo || !pickguardPhoto}
             max={photo && stickerBase ? Math.max(2.5, photo.width / stickerBase.width) : 2.5}
-            min="0.35"
+            min="0.1"
             step="0.01"
             type="range"
             value={pickguardPhoto ? stickerTransform.scale : transform.scale}

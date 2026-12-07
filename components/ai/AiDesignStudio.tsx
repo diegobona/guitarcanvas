@@ -324,7 +324,8 @@ export function AiDesignStudio() {
         <EditorCanvas photo={draft.photo} pickguardPhoto={guardReady ? guard : null} template={unusedPatternTemplate} design={null}
           transform={draft.transform} stickerTransform={draft.transform} stringOverlay={null}
           onTransformChange={moveGuard} onStickerTransformChange={moveGuard} onStringOverlayChange={noChange}
-          onPreviewStageChange={setStage} onRenderedStickerTransformChange={setRenderedTransform} />
+          onPreviewStageChange={setStage} onRenderedStickerTransformChange={setRenderedTransform}
+          onPhotoChange={photo => { patch({ photo }); setRenderedTransform(null); }} />
         <p className={styles.previewFooter}>{localLanguage ? "拖动护板可移动，拖动四角圆点可缩放；对齐时会自动半透明。" : "Drag the guard to move or pull any corner to resize — it turns translucent while aligning. Your photo stays in this browser."}</p>
         {previewNotice}
       </> : (
