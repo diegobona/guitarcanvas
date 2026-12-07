@@ -1379,6 +1379,8 @@ describe("visualizer copy", () => {
     const seoPages = readFileSync("lib/seo/pages.ts", "utf8");
     const dynamicPage = readFileSync("app/[slug]/page.tsx", "utf8");
 
+    const redirects = readFileSync("public/_redirects", "utf8");
+
     assert.match(robots, /sitemap/);
     assert.match(sitemap, /pickguard-visualizer/);
 
@@ -1386,11 +1388,14 @@ describe("visualizer copy", () => {
       "strat-pickguard-designer",
       "telecaster-pickguard-designer",
       "custom-guitar-pickguard-designer",
-      "guitar-pickguard-visualizer",
     ]) {
       assert.match(seoPages, new RegExp(slug));
       assert.match(sitemap, new RegExp(slug));
     }
+
+    assert.doesNotMatch(seoPages, /guitar-pickguard-visualizer/);
+    assert.doesNotMatch(sitemap, /guitar-pickguard-visualizer/);
+    assert.match(redirects, /\/guitar-pickguard-visualizer\/\s+\/pickguard-visualizer\/\s+301/);
 
     assert.match(dynamicPage, /generateStaticParams/);
     assert.match(dynamicPage, /generateMetadata/);

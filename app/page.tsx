@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
 import { AiDesignStudio } from "@/components/ai/AiDesignStudio";
-import { designPackGenerationSummary, designPackPrice } from "@/lib/ai/offer";
+import { designPackPrice } from "@/lib/ai/offer";
 
-const title = "AI Pickguard Designer";
-const description = `Create custom pickguard artwork with AI. ${designPackPrice} once: ${designPackGenerationSummary} Download your digital design files. Sign in with Google to save your designs.`;
+const title = "Custom Guitar Pickguard Designer & Visualizer | GuitarCanvas";
+const description = `Design a custom guitar pickguard with AI: upload a guitar photo, try finishes, download print-ready files for ${designPackPrice} — then take them to any pickguard maker.`;
 
 export const metadata: Metadata = {
-  title,
+  title: { absolute: title },
   description,
   alternates: { canonical: "/" },
-  openGraph: { title: `${title} | GuitarCanvas`, description, url: "/", type: "website" },
-  twitter: { card: "summary_large_image", title: `${title} | GuitarCanvas`, description },
+  openGraph: { title, description, url: "/", type: "website" },
+  twitter: { card: "summary_large_image", title, description },
 };
 
 export default function HomePage() {

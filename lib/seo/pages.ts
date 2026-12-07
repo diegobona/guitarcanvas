@@ -70,25 +70,6 @@ export const seoLandingPages: SeoLandingPage[] = [
     ],
     toolHref: "/pickguard-visualizer/?intent=custom",
   },
-  {
-    slug: "guitar-pickguard-visualizer",
-    title: "Guitar Pickguard Visualizer",
-    description:
-      "Visualize guitar pickguards online. Upload a guitar photo, try a pickguard image, adjust scale and rotation, and export a mockup.",
-    heading: "Guitar Pickguard Visualizer",
-    intro:
-      "Use the visualizer to see how a pickguard design looks on a guitar before you print, cut, order, or share the idea.",
-    bullets: [
-      "Works with standalone pickguard images or guitar photos that include a pickguard.",
-      "Adjust pickguard scale, rotation, and virtual string guides in the editor.",
-      "Export mockups and preview files from the current editor layout.",
-    ],
-    keywords: [
-      "guitar pickguard visualizer",
-      "custom pickguard mockup",
-    ],
-    toolHref: "/pickguard-visualizer/?intent=visualizer",
-  },
 ];
 
 export function getSeoLandingPage(slug: string) {

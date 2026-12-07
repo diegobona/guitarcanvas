@@ -2,7 +2,7 @@
 
 import { useState, type CSSProperties } from "react";
 import { ArrowUpRight } from "lucide-react";
-import { inspirations, type Inspiration } from "@/lib/ai/inspiration";
+import { getInspirationAnchorText, getInspirationHref, inspirations, type Inspiration } from "@/lib/ai/inspiration";
 import { getAiPickguardShape } from "@/lib/ai/pickguardOptions";
 import sources from "@/lib/ai/inspiration-sources.json";
 import styles from "./inspiration-gallery.module.css";
@@ -24,14 +24,30 @@ export function InspirationGallery({ onChoose, disabled }: { onChoose: (example:
     <div className={styles.grid}>
       {visible.map(item => {
         const shape = getAiPickguardShape(item.shape);
+        const href = getInspirationHref(item);
+        const anchorText = getInspirationAnchorText(item, shape.label);
         return <article key={item.shape} className={styles.card}>
-          <button type="button" className={styles.choose} disabled={disabled} onClick={() => onChoose(item)} aria-label={`Try ${item.title} on ${shape.label}`}>
-            <div className={styles.stage} style={{ "--stage-color": item.color } as CSSProperties}>
-              <span className={styles.shape}>{shape.label}</span>
-              <img src={`/inspiration/${item.shape}.webp`} alt={`${item.title} artwork on a ${shape.label} pickguard, showing its outline and pickup openings`} width={640} height={760} loading="lazy" decoding="async" />
-            </div>
-            <div className={styles.caption}><h3>{item.title}</h3><span>Try this direction <ArrowUpRight size={16} aria-hidden /></span></div>
-          </button>
+          <div className={styles.stage} style={{ "--stage-color": item.color } as CSSProperties}>
+            <span className={styles.shape} aria-hidden="true">{shape.label}</span>
+            <img src={`/inspiration/${item.shape}.webp`} alt={`${item.title} artwork on a ${shape.label} pickguard, showing its outline and pickup openings`} width={640} height={760} loading="lazy" decoding="async" />
+          </div>
+          <div className={styles.caption}>
+            <h3>
+              <a
+                className={styles.choose}
+                href={href}
+                aria-disabled={disabled || undefined}
+                onClick={event => {
+                  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+                  event.preventDefault();
+                  if (!disabled) onChoose(item);
+                }}
+              >
+                {anchorText}
+              </a>
+            </h3>
+            <span aria-hidden="true">Try this direction <ArrowUpRight size={16} aria-hidden /></span>
+          </div>
         </article>;
       })}
     </div>

@@ -43,6 +43,8 @@ body {
 .studio-intro p, .studio-offer p { margin: 11px 0 0; line-height: 1.55; color: var(--muted); }
 .studio-jump { gap: 9px; font: 600 .72rem/1.5 ui-monospace,Consolas,monospace; letter-spacing: .04em; text-transform: uppercase; padding: 7px 0; color: var(--accent); white-space: nowrap; }
 #preview { scroll-margin-top: 16px; }
+.studio-page .seo-landing-card p { color: var(--muted); line-height: 1.6; }
+.studio-page .seo-landing-note p { line-height: 1.6; }
 .preview-questions {
   width: min(calc(100% - 2 * var(--studio-gutter)), var(--studio-width)); margin: 0 auto 30px;
 }

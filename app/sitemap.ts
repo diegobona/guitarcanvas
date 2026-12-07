@@ -2,17 +2,16 @@ import type { MetadataRoute } from "next";
 
 export const dynamic = "force-static";
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://guitarcanvas.net";
+const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://guitarcanvas.net").replace(/\/+$/, "");
 const landingRoutes = [
-  "/strat-pickguard-designer",
-  "/telecaster-pickguard-designer",
-  "/custom-guitar-pickguard-designer",
-  "/guitar-pickguard-visualizer",
+  "/strat-pickguard-designer/",
+  "/telecaster-pickguard-designer/",
+  "/custom-guitar-pickguard-designer/",
 ];
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date();
-  const routes = ["/", "/pickguard-visualizer", "/design-pack"];
+  const routes = ["/", "/pickguard-visualizer/", "/design-pack/"];
 
   return [
     ...routes.map((route) => ({

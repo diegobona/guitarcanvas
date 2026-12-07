@@ -302,7 +302,7 @@ export function AiDesignStudio() {
   return (
     <main className={styles.page}>
       <header className={styles.intro}>
-        <h1>AI pickguard designer</h1>
+        <h1>Design your custom guitar pickguard</h1>
         <a className={styles.sampleJump} href={localArtwork ? "#local-sample-files" : "#design-pack-samples"}
           onClick={() => { if (sampleDisclosure.current) sampleDisclosure.current.open = true; }}>See sample files &darr;</a>
         <p>Upload a photo of your guitar, try finishes in the visualizer, and download print-ready artwork files — then take them to any pickguard maker.</p>

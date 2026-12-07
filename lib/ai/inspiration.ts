@@ -2,6 +2,21 @@ import type { DesignStyle } from "./contracts";
 import type { AiPreviewShape } from "./pickguardOptions";
 
 export type Inspiration = { shape: AiPreviewShape; title: string; family: string; artId: number; color: string; style: DesignStyle; prompt: string };
+
+function studySlug(title: string) {
+  return title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
+export function getInspirationHref(item: Inspiration) {
+  if (item.family === "Strat") return "/strat-pickguard-designer/";
+  if (item.family === "Tele") return "/telecaster-pickguard-designer/";
+  return `/pickguard-visualizer/?shape=${encodeURIComponent(item.shape)}&study=${encodeURIComponent(studySlug(item.title))}`;
+}
+
+export function getInspirationAnchorText(item: Inspiration, shapeLabel: string) {
+  const shapeText = /guard/i.test(shapeLabel) ? shapeLabel : `${shapeLabel} pickguard`;
+  return `${shapeText} — ${item.title}`;
+}
 export const inspirations: Inspiration[] = [
   { shape: "strat", title: "Pacific blue", family: "Strat", artId: 24645, color: "#dbe6e8", style: "japanese", prompt: "An original Japanese woodblock-inspired ocean pattern, curling indigo waves and ivory seafoam, warm parchment sky, strong flowing lines and open space." },
   { shape: "tele", title: "Midnight garden", family: "Tele", artId: 149052, color: "#e5e5d9", style: "botanical", prompt: "An intricate midnight-blue botanical pattern with small birds, red berries, curling stems and cream flowers. Rich vintage textile detail, balanced across the whole design." },

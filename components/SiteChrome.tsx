@@ -33,6 +33,7 @@ export function SiteFooter() {
         {seoLandingPages.map(({ slug, heading }) => (
           <Link key={slug} href={`/${slug}/`}>{heading}</Link>
         ))}
+        <Link href="/pickguard-visualizer/">Guitar Pickguard Visualizer</Link>
         <a href="mailto:zw83716@gmail.com">Contact: zw83716@gmail.com</a>
       </nav>
     </footer>
