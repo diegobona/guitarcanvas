@@ -121,9 +121,10 @@ export async function getArtworkGuard(
   layout: AiPickupLayout,
   purpose: ArtworkRenderPurpose = "preview",
   signal?: AbortSignal,
+  leftHanded = false,
 ): Promise<UploadedPhoto> {
   signal?.throwIfAborted();
-  const key = JSON.stringify([imageUrl, shape, layout, normalizeArtworkPlacement(placement), purpose]);
+  const key = JSON.stringify([imageUrl, shape, layout, normalizeArtworkPlacement(placement), purpose, leftHanded]);
   function cachedRender() {
     const cached = renderedArtwork.get(key);
     if (cached) {
@@ -153,8 +154,16 @@ export async function getArtworkGuard(
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = "high";
   const outline = new Path2D(spec.edge);
+  if (leftHanded) {
+    context.translate(spec.width, 0);
+    context.scale(-1, 1);
+  }
   context.clip(outline);
   context.save();
+  if (leftHanded) {
+    context.scale(-1, 1);
+    context.translate(-spec.width, 0);
+  }
   context.translate(plan.centerX, plan.centerY);
   context.rotate(plan.rotation * Math.PI / 180);
   context.drawImage(image, -plan.width / 2, -plan.height / 2, plan.width, plan.height);

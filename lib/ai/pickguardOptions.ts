@@ -39,8 +39,8 @@ export const aiPickguardShapes = [
     layouts: [
       {
         id: "sss", label: "SSS · three single-coils",
-        description: "Three slim slots in a row for the neck, middle and bridge pickups.",
-        openings: [[63, 139, 128, 29], [67, 243, 128, 29], [70, 319, 128, 42]],
+        description: "Three slim slots in a row for the neck, middle and slanted bridge pickups.",
+        openings: [[63, 139, 128, 29], [67, 243, 128, 29], [68, 326, 128, 29, 9]],
       },
       {
         id: "hss", label: "HSS · humbucker at bridge",
@@ -389,6 +389,165 @@ export const aiPickguardShapes = [
         id: "j-neck", label: "J · neck opening (bridge outside guard)",
         description: "One long, narrow J pickup slot by the neck. The bridge pickup sits outside the guard.",
         openings: [[67, 244, 169, 31, 0, 8]],
+      },
+    ],
+  },
+  {
+    id: "stingray", label: "StingRay Bass-style", group: "Bass",
+    note: "Classic oval bass guard that curves cleanly beside the chrome control plate.",
+    width: 360, height: 420,
+    edge: "M128 24 Q142 18 158 20 L212 24 Q226 26 232 40 C268 72 308 122 322 182 C336 244 316 308 272 352 C232 392 174 406 116 392 C60 378 24 328 18 266 C12 204 28 134 64 82 C84 54 106 34 128 24 Z",
+    controls: [],
+    screws: [[126, 36], [220, 42], [296, 134], [308, 250], [250, 350], [142, 384], [52, 330], [32, 212], [68, 102]],
+    defaultLayout: "mm-h",
+    layouts: [
+      {
+        id: "mm-h", label: "H · single bridge humbucker (outside guard)",
+        description: "Solid oval guard with no enclosed pickup hole; the single bridge humbucker sits just below the lower edge.",
+        openings: [],
+      },
+      {
+        id: "mm-hh", label: "HH · neck humbucker opening",
+        description: "One broad rectangular opening for the neck humbucker; the bridge humbucker sits outside the guard.",
+        openings: [[102, 168, 138, 62, 0, 6]],
+      },
+    ],
+  },
+  {
+    id: "lp-junior", label: "Les Paul Junior-style", group: "Les Paul & ES",
+    note: "Classic single-cutaway Junior guard that sweeps around the upper bout and frames the bridge P90.",
+    width: 320, height: 440,
+    edge: "M58 26 Q70 18 88 22 C136 32 188 54 226 94 C264 134 286 190 294 252 C300 306 286 364 252 404 Q236 422 214 410 C184 392 162 362 146 326 L142 292 L62 292 Q48 292 48 278 L48 214 Q48 200 62 200 L122 200 L122 104 Q122 92 108 88 L56 76 Q42 72 44 54 Z",
+    controls: [],
+    screws: [[72, 42], [186, 78], [268, 178], [274, 326], [226, 396]],
+    defaultLayout: "side-guard",
+    layouts: [
+      {
+        id: "side-guard", label: "Single P90 · wrap-around clearance",
+        description: "The bridge P90 sits in the lower cutout notch while the main guard area stays solid for artwork.",
+        openings: [],
+      },
+    ],
+  },
+  {
+    id: "ibanez-rg", label: "Ibanez RG / JEM-style", group: "Modern & Rock",
+    note: "Angular superstrat silhouette with sharper horn lines and a lower 2-knob + 5-way control wing.",
+    width: 400, height: 490,
+    edge: "M42 64 Q34 52 38 72 L46 184 L22 296 Q16 334 32 372 Q48 412 86 416 L88 392 Q88 384 98 384 L198 384 Q208 384 208 394 L208 418 C258 416 296 440 342 472 Q376 492 386 462 L352 356 L316 254 L334 146 L354 36 Q356 14 338 26 L268 104 L182 106 L176 66 Q174 56 162 56 L92 58 Q80 58 78 70 L76 92 Z",
+    controls: [[252, 368, 10], [322, 418, 10]],
+    screws: [[48, 80], [42, 232], [38, 362], [78, 404], [218, 408], [362, 456], [336, 314], [326, 172], [344, 44], [218, 112]],
+    defaultLayout: "hsh",
+    layouts: [
+      {
+        id: "hsh", label: "HSH · humbuckers + middle single-coil",
+        description: "Two broad humbucker openings flanking a slim single-coil slot in the middle.",
+        openings: [[66, 126, 136, 60], [70, 224, 128, 29], [66, 294, 136, 60]],
+      },
+      {
+        id: "hh", label: "HH · two humbuckers",
+        description: sharedLayoutDescriptions.twoHumbuckers,
+        openings: [[66, 126, 136, 60], [66, 294, 136, 60]],
+      },
+    ],
+  },
+  {
+    id: "pacifica", label: "Pacifica-style", group: "Modern & Rock",
+    note: "Yamaha Pacifica-style guard with a sleeker upper horn and two-knob lower wing (distinct from a Strat).",
+    width: 400, height: 490,
+    edge: "M48 64 Q36 58 34 74 C44 136 46 196 30 256 C16 308 10 356 26 396 Q42 430 82 430 L84 406 Q84 398 94 398 L196 398 Q206 398 206 408 L206 426 C254 422 294 446 334 474 Q368 492 382 466 C388 432 356 364 334 316 C306 254 304 218 326 154 C346 96 360 52 332 20 Q322 10 316 28 C302 98 242 126 178 104 L172 68 Q170 60 160 60 L94 62 Q82 62 80 74 L78 96 Z",
+    controls: [[246, 376, 10], [318, 424, 10]],
+    screws: [[48, 82], [38, 242], [28, 358], [72, 418], [218, 416], [362, 460], [326, 306], [332, 152], [326, 38], [202, 114]],
+    defaultLayout: "hss",
+    layouts: [
+      {
+        id: "hss", label: "HSS · humbucker at bridge",
+        description: "Two slim single-coil slots at the neck and middle with a bridge humbucker opening.",
+        openings: [[68, 134, 128, 29], [70, 232, 128, 29], [66, 302, 136, 60]],
+      },
+      {
+        id: "hh", label: "HH · two humbuckers",
+        description: sharedLayoutDescriptions.twoHumbuckers,
+        openings: [[66, 128, 136, 60], [66, 302, 136, 60]],
+      },
+    ],
+  },
+  {
+    id: "flying-v", label: "Flying V-style · '70s batwing", group: "Modern & Rock",
+    note: "Classic '70s-style V pickguard covering the pickups and the diagonal 3-knob control triangle.",
+    width: 420, height: 480,
+    edge: "M154 24 L266 24 L276 74 L392 318 Q404 344 382 362 L292 446 Q272 464 252 444 L210 398 L168 444 Q148 464 128 446 L38 362 Q16 344 28 318 L144 74 Z",
+    controls: [[258, 354, 10], [302, 378, 10], [346, 402, 10]],
+    screws: [[166, 38], [254, 38], [132, 116], [288, 116], [74, 248], [346, 248], [46, 344], [374, 344], [150, 434], [270, 434]],
+    defaultLayout: "hh",
+    layouts: [
+      {
+        id: "hh", label: "HH · two humbuckers",
+        description: sharedLayoutDescriptions.twoHumbuckers,
+        openings: [[142, 92, 136, 60], [142, 234, 136, 60]],
+      },
+    ],
+  },
+  {
+    id: "explorer", label: "Explorer-style", group: "Modern & Rock",
+    note: "Sharp geometric Explorer guard that flanks the pickups and sweeps down toward the lower wing.",
+    width: 380, height: 460,
+    edge: "M94 26 L216 26 L230 88 L352 246 Q364 262 350 278 L272 426 Q260 444 238 432 L152 384 L152 314 L52 314 Q36 314 36 298 L36 164 Q36 148 52 148 L112 148 L94 26 Z",
+    controls: [],
+    screws: [[112, 42], [202, 42], [246, 136], [336, 260], [256, 418], [164, 372], [52, 298], [52, 164]],
+    defaultLayout: "side-guard",
+    layouts: [
+      {
+        id: "side-guard", label: "Side guard · pickups beside the edge",
+        description: sharedLayoutDescriptions.sideGuard,
+        openings: [],
+      },
+    ],
+  },
+  {
+    id: "acoustic-teardrop", label: "Acoustic · Classic Teardrop", group: "Acoustic",
+    note: "Self-adhesive teardrop guard for Martin, Taylor and standard dreadnought/OM acoustics. Full unbroken canvas for artwork.",
+    width: 360, height: 460,
+    edge: "M74 28 C112 108 168 158 242 184 C296 204 334 252 332 316 C330 384 274 436 196 436 C122 436 58 386 36 312 C16 244 26 166 42 94 C48 64 58 40 74 28 Z",
+    controls: [],
+    screws: [],
+    defaultLayout: "acoustic-solid",
+    layouts: [
+      {
+        id: "acoustic-solid", label: "Solid acoustic guard · no cutouts",
+        description: "Unbroken teardrop silhouette that hugs the soundhole with no pickup or screw holes.",
+        openings: [],
+      },
+    ],
+  },
+  {
+    id: "acoustic-hummingbird", label: "Acoustic · Hummingbird / Dove", group: "Acoustic",
+    note: "Large extended Gibson-style acoustic guard with generous room for full-bleed botanical, wildlife or illustrated artwork.",
+    width: 400, height: 470,
+    edge: "M94 24 C128 96 176 140 246 154 C282 162 314 148 340 128 Q356 116 360 138 C368 184 358 232 372 284 C386 336 364 402 312 432 C258 462 182 454 128 414 C72 372 34 302 28 224 C22 152 44 82 74 36 Q84 20 94 24 Z",
+    controls: [],
+    screws: [],
+    defaultLayout: "acoustic-solid",
+    layouts: [
+      {
+        id: "acoustic-solid", label: "Solid acoustic guard · no cutouts",
+        description: "Large extended acoustic silhouette with an unbroken surface for detailed artwork.",
+        openings: [],
+      },
+    ],
+  },
+  {
+    id: "acoustic-j45", label: "Acoustic · J-45 Teardrop", group: "Acoustic",
+    note: "Wider vintage slope-shoulder teardrop guard inspired by classic J-45 and Southern Jumbo acoustics.",
+    width: 380, height: 450,
+    edge: "M108 26 C134 102 184 150 256 170 C318 188 358 242 356 312 C354 386 292 432 206 432 C122 432 52 384 32 308 C12 232 32 146 68 78 C82 52 94 34 108 26 Z",
+    controls: [],
+    screws: [],
+    defaultLayout: "acoustic-solid",
+    layouts: [
+      {
+        id: "acoustic-solid", label: "Solid acoustic guard · no cutouts",
+        description: "Full-bodied vintage pear/teardrop silhouette with no pickup or screw holes.",
+        openings: [],
       },
     ],
   },

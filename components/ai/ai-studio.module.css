@@ -53,6 +53,11 @@
 .textButton:hover, .refresh:hover, .changePhoto:hover { text-decoration: underline; text-underline-offset: 3px; }
 .fileInput { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); opacity: 0; }
 .reference { min-width: 0; }
+.orientationRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.orientationRow > span { font-size: .8125rem; font-weight: 600; color: var(--ink); }
+.orientationToggle { display: inline-flex; padding: 2px; border: 1px solid #bdc7bb; border-radius: 20px; background: #fffef9; }
+.orientationToggle button { min-height: 28px; padding: 4px 10px; border: 0; border-radius: 16px; background: transparent; color: var(--muted); font-size: .75rem; font-weight: 500; cursor: pointer; }
+.orientationToggle button[aria-pressed="true"] { background: var(--accent); color: #fff; }
 .referenceButton { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 38px; padding: 8px 10px; border: 1px solid #bccab6; border-radius: 7px; background: transparent; color: var(--accent); font-size: .8125rem; font-weight: 500; text-align: left; }
 .referenceButton > svg { flex: none; }
 .referenceButton > span { font-size: .8125rem; font-weight: 500; line-height: 1.4; }

@@ -22,11 +22,11 @@ import styles from "./ai-studio.module.css";
 
 type Draft = {
   prompt: string; style: DesignStyle; selectedId: string | null; shape: PreviewShape;
-  layout: PickupLayout; photo: UploadedPhoto | null; reference: UploadedPhoto | null;
+  layout: PickupLayout; leftHanded: boolean; photo: UploadedPhoto | null; reference: UploadedPhoto | null;
   placement: ArtworkPlacement; transform: StickerTransform; revision: string;
 };
 const initialDraft: Draft = {
-  prompt: "", style: "custom", selectedId: null, shape: "strat", layout: "sss", photo: null,
+  prompt: "", style: "custom", selectedId: null, shape: "strat", layout: "sss", leftHanded: false, photo: null,
   reference: null, placement: defaultArtworkPlacement,
   transform: { x: 0, y: 0, scale: 1, rotation: 0 }, revision: "",
 };
@@ -155,7 +155,7 @@ export function AiDesignStudio() {
   const selectedShape = getAiPickguardShape(draft.shape);
   const previewUrl = localArtwork?.previewUrl ?? localArtwork?.url ?? (historyOpen ? selected?.previewUrl ?? selected?.imageUrl : undefined);
   const guardPurpose = previewMode === "guitar" ? "mockup" : "preview";
-  const guardKey = JSON.stringify([previewUrl, draft.shape, draft.layout, draft.placement, guardPurpose]);
+  const guardKey = JSON.stringify([previewUrl, draft.shape, draft.layout, draft.placement, guardPurpose, draft.leftHanded]);
   const activeBackdrop = bodyBackdrops.find(item => item.id === backdropId) ?? bodyBackdrops[0];
   const guardReady = Boolean(guard && guardReadyKey === guardKey);
   const guardError = guardFailure?.key === guardKey ? guardFailure.message : null;
@@ -195,12 +195,12 @@ export function AiDesignStudio() {
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       setGuardFailure(null);
-      getArtworkGuard(draft.shape, previewUrl, draft.placement, draft.layout, guardPurpose, controller.signal).then(result => {
+      getArtworkGuard(draft.shape, previewUrl, draft.placement, draft.layout, guardPurpose, controller.signal, draft.leftHanded).then(result => {
         if (current) { setGuard(result); setGuardReadyKey(guardKey); }
       }).catch(failure => { if (current) setGuardFailure({ key: guardKey, message: errorText(failure) }); });
     }, 120);
     return () => { current = false; controller.abort(); window.clearTimeout(timer); };
-  }, [previewUrl, draft.shape, draft.layout, draft.placement, guardPurpose, guardKey, previewAttempt]);
+  }, [previewUrl, draft.shape, draft.layout, draft.placement, draft.leftHanded, guardPurpose, guardKey, previewAttempt]);
 
   function requestGeneration() {
     if (draft.prompt.trim().length < 10) {
@@ -230,8 +230,8 @@ export function AiDesignStudio() {
     setExportKind(format);
     setExportError(null);
     try {
-      const exportGuard = await getArtworkGuard(draft.shape, artworkUrl, draft.placement, draft.layout, "export");
-      const mockupGuard = draft.photo ? await getArtworkGuard(draft.shape, artworkUrl, draft.placement, draft.layout, "mockup") : undefined;
+      const exportGuard = await getArtworkGuard(draft.shape, artworkUrl, draft.placement, draft.layout, "export", undefined, draft.leftHanded);
+      const mockupGuard = draft.photo ? await getArtworkGuard(draft.shape, artworkUrl, draft.placement, draft.layout, "mockup", undefined, draft.leftHanded) : undefined;
       const mockupDataUrl = draft.photo && mockupGuard ? await getMockupDataUrl({ photo: draft.photo, guard: mockupGuard, stickerTransform: renderedTransform ?? draft.transform }) : undefined;
       const save = format === "pdf" ? downloadDesignReferencePdf : downloadDesignPack;
       await save({ artworkUrl, guard: exportGuard, mockupDataUrl,
@@ -247,10 +247,10 @@ export function AiDesignStudio() {
     setExportKind("png");
     setExportError(null);
     try {
-      const png = await getArtworkGuard(draft.shape, localArtwork.url, draft.placement, draft.layout, "export");
+      const png = await getArtworkGuard(draft.shape, localArtwork.url, draft.placement, draft.layout, "export", undefined, draft.leftHanded);
       const link = document.createElement("a");
       link.href = png.dataUrl;
-      link.download = `pickguard-${draft.shape}-${draft.layout}.png`;
+      link.download = `pickguard-${draft.shape}${draft.leftHanded ? "-left" : ""}-${draft.layout}.png`;
       link.click();
     } catch (failure) { setExportError(errorText(failure)); }
     finally { setExportKind(null); }
@@ -368,7 +368,7 @@ export function AiDesignStudio() {
               value={draft.shape}
               disabled={Boolean(uploading)}
               onChange={chooseShape}
-              renderIcon={shape => <ShapeSilhouette shape={shape} layout={draft.layout} />}
+              renderIcon={shape => <ShapeSilhouette shape={shape} layout={draft.layout} leftHanded={draft.leftHanded} />}
             />
             <StudioPicker<PickupLayout>
               key={draft.shape}
@@ -383,8 +383,15 @@ export function AiDesignStudio() {
                   setRenderedTransform(null);
                 }
               }}
-              renderIcon={layout => <ShapeSilhouette shape={draft.shape} layout={layout} highlightOpenings />}
+              renderIcon={layout => <ShapeSilhouette shape={draft.shape} layout={layout} highlightOpenings leftHanded={draft.leftHanded} />}
             />
+            <div className={styles.orientationRow}>
+              <span>Orientation</span>
+              <div className={styles.orientationToggle} role="group" aria-label="Guitar orientation">
+                <button type="button" aria-pressed={!draft.leftHanded} onClick={() => patch({ leftHanded: false })}>Right-handed</button>
+                <button type="button" aria-pressed={draft.leftHanded} onClick={() => patch({ leftHanded: true })}>Left-handed</button>
+              </div>
+            </div>
             <div className={styles.reference}>
               <input ref={refInput} className={styles.fileInput} type="file" accept="image/jpeg,image/png" aria-label="Upload optional artwork reference" onChange={event => { void upload(event.target.files?.[0], "reference"); event.currentTarget.value = ""; }} />
               {draft.reference ? <div className={styles.uploaded}><img src={draft.reference.dataUrl} alt="Your artwork reference" /><span><strong>Reference</strong><small>{draft.reference.name}</small></span><button type="button" aria-label="Remove artwork reference" onClick={() => patch({ reference: null })}><X size={18} /></button></div> : <button className={styles.referenceButton} type="button" onClick={() => refInput.current?.click()}><ImagePlus size={17} aria-hidden />{uploading === "reference" ? "Preparing…" : "Add reference"}<small>Optional</small></button>}
@@ -507,17 +514,18 @@ export function AiDesignStudio() {
 }
 
 
-function ShapeSilhouette({ shape, layout, highlightOpenings = false }: {
+function ShapeSilhouette({ shape, layout, highlightOpenings = false, leftHanded = false }: {
   shape: PreviewShape;
   layout: PickupLayout;
   highlightOpenings?: boolean;
+  leftHanded?: boolean;
 }) {
   const spec = getAiPickguardShape(shape);
   const pickup = getAiPickupLayout(shape, layout);
   const maskId = useId();
   const cutoutsId = `${maskId}-cutouts`;
   return (
-    <svg viewBox={`0 0 ${spec.width} ${spec.height}`} aria-hidden="true">
+    <svg viewBox={`0 0 ${spec.width} ${spec.height}`} aria-hidden="true" style={leftHanded ? { transform: "scaleX(-1)" } : undefined}>
       <defs>
         <g id={cutoutsId}>
           {pickup.openings.map(([x, y, width, height, rotation = 0, radius = Math.min(12, height / 2)], index) => (

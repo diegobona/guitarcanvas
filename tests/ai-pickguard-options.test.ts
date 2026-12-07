@@ -75,6 +75,36 @@ describe("AI pickguard configuration", () => {
     assert.equal(getAiPickupLayout("j-bass", "j-neck").openings.length, 1);
   });
 
+  it("slants the Strat SSS bridge single-coil opening like a real Stratocaster guard", () => {
+    const openings = getAiPickupLayout("strat", "sss").openings;
+    assert.equal(openings.length, 3);
+    assert.ok((openings[2][4] ?? 0) > 0);
+  });
+
+  it("includes acoustic and high-demand electric/bass pickguard families", () => {
+    for (const id of [
+      "acoustic-teardrop",
+      "acoustic-hummingbird",
+      "acoustic-j45",
+      "stingray",
+      "lp-junior",
+      "ibanez-rg",
+      "pacifica",
+      "flying-v",
+      "explorer",
+    ] as const) {
+      const shape = getAiPickguardShape(id);
+      assert.equal(shape.id, id);
+    }
+    for (const id of ["acoustic-teardrop", "acoustic-hummingbird", "acoustic-j45"] as const) {
+      const shape = getAiPickguardShape(id);
+      assert.equal(shape.group, "Acoustic");
+      assert.deepEqual(shape.screws, []);
+      assert.deepEqual(shape.controls, []);
+      assert.deepEqual(getAiPickupLayout(id, shape.defaultLayout).openings, []);
+    }
+  });
+
   it("returns independent renderer coordinates without allowing catalog mutation", () => {
     const openings = getArtworkPickupOpenings("strat", "hss");
     const originalX = openings[0][0];
