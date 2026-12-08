@@ -157,7 +157,7 @@ body {
 }
 .site-footer-brand { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; }
 .fazier-badge { display: inline-flex; align-items: center; flex: none; }
-.fazier-badge img { display: block; width: 170px; height: auto; }
+.fazier-badge img { display: block; height: 42px; width: auto; }
 .site-footer .brand-wordmark { font-size: 1.12rem; }
 .site-footer .brand-pick { width: 24px; height: 24px; }
 .site-footer nav { flex-wrap: wrap; column-gap: 18px; justify-content: end; color: var(--muted); font-size: .79rem; }

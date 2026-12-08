@@ -47,6 +47,21 @@ export function SiteFooter() {
             alt="Fazier badge"
           />
         </a>
+        <a
+          className="fazier-badge"
+          href="https://dang.ai"
+          target="_blank"
+          rel="dofollow noopener"
+          style={{ display: "inline-block", textDecoration: "none" }}
+        >
+          <img
+            src="https://assets.dang.ai/badges/dang-verified-dark.png"
+            alt="Verified on DANG!"
+            width={260}
+            height={94}
+            style={{ display: "block", maxWidth: "100%", border: 0, outline: "none", textDecoration: "none" }}
+          />
+        </a>
       </div>
       <nav aria-label="Pickguard design guides">
         {seoLandingPages.map(({ slug, heading }) => (
