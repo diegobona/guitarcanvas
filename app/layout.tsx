@@ -48,6 +48,9 @@ export const metadata: Metadata = {
     index: true,
     follow: true,
   },
+  other: {
+    "saashub-verification": "bvnsyd128zcj",
+  },
 };
 
 export default function RootLayout({
