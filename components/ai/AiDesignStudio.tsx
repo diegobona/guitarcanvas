@@ -4,6 +4,7 @@ import { ChevronDown, Download, ImagePlus, LoaderCircle, RefreshCw, RotateCcw, X
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { DesignPackSamples } from "./DesignPackSamples";
 import { InspirationGallery } from "./InspirationGallery";
+import { HomeFaq } from "./HomeFaq";
 import { MakerGuide } from "./MakerGuide";
 import { PaidDesignControls } from "./PaidDesignControls";
 import type { PaidDesign } from "@/lib/payments/contracts";
@@ -604,6 +605,7 @@ export function AiDesignStudio() {
         document.getElementById("brief-title")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
         document.getElementById("design-prompt")?.focus({ preventScroll: true });
       }} />
+      <HomeFaq />
       <footer className={styles.scope}>AI-generated digital artwork. Printing and physical pickguards are not included.</footer>
     </main>
   );

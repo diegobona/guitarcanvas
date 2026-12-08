@@ -1,0 +1,75 @@
+.faq {
+  margin-top: 72px;
+  padding-top: 44px;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+
+.faq .title {
+  margin: 0 0 28px;
+  color: var(--ink);
+  font-family: "Iowan Old Style", Baskerville, Georgia, serif;
+  font-size: clamp(1.75rem, 3vw, 2.5rem);
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -.035em;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  max-width: 78ch;
+  min-width: 0;
+}
+
+.item {
+  padding: 20px 0;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+
+.item:last-child {
+  padding-bottom: 0;
+}
+
+.item h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -.015em;
+  overflow-wrap: break-word;
+}
+
+.item p {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: .9375rem;
+  line-height: 1.65;
+  overflow-wrap: break-word;
+}
+
+@media (max-width: 480px) {
+  .faq {
+    margin-top: 44px;
+    padding-top: 30px;
+  }
+
+  .faq .title {
+    margin-bottom: 20px;
+    font-size: 1.65rem;
+  }
+
+  .item {
+    padding: 16px 0;
+  }
+
+  .item h3 {
+    font-size: .95rem;
+  }
+
+  .item p {
+    font-size: .875rem;
+  }
+}
