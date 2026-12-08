@@ -33,7 +33,21 @@ export function SiteHeader() {
 export function SiteFooter() {
   return (
     <footer className="site-footer">
-      <Wordmark />
+      <div className="site-footer-brand">
+        <Wordmark />
+        <a
+          className="fazier-badge"
+          href="https://fazier.com/launches/guitarcanvas.net"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <img
+            src="https://fazier.com/api/v1//public/badges/launch_badges.svg?badge_type=featured&theme=light"
+            width={250}
+            alt="Fazier badge"
+          />
+        </a>
+      </div>
       <nav aria-label="Pickguard design guides">
         {seoLandingPages.map(({ slug, heading }) => (
           <Link key={slug} href={`/${slug}/`}>{heading}</Link>
