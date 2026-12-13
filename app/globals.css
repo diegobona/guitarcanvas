@@ -1,14 +1,16 @@
 :root {
-  --bg: #f7f7ef;
-  --panel: #fdfdf8;
-  --panel-soft: #f1f2e9;
-  --ink: #192923;
-  --muted: #53675e;
-  --line: #d7ddd4;
-  --accent: #205143;
-  --accent-strong: #cb7655;
-  --danger: #7b3329;
-  --teal: #2f7f83;
+  --bg: #0a090b;
+  --panel: #141215;
+  --panel-soft: #1d1a1f;
+  --ink: #f6f2ea;
+  --muted: #a69f96;
+  --line: rgba(255, 255, 255, 0.1);
+  --accent: #f29d46;
+  --accent-strong: #e67b42;
+  --danger: #f2907b;
+  --teal: #3f9aa8;
+  --accent-grad: linear-gradient(90deg, #f8c06a 0%, #e67b42 100%);
+  --accent-ink: #16110a;
 }
 
 * {
@@ -22,7 +24,21 @@ html {
 body {
   min-height: 100%;
   margin: 0;
-  background: var(--bg);
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(58% 440px at 14% 0%, rgba(43, 106, 120, 0.30) 0%, transparent 72%),
+    radial-gradient(52% 400px at 88% 0%, rgba(168, 56, 36, 0.25) 0%, transparent 72%),
+    radial-gradient(44% 360px at 50% 6%, rgba(245, 165, 71, 0.17) 0%, transparent 72%),
+    repeating-linear-gradient(
+      115deg,
+      rgba(248, 192, 106, 0) 0px,
+      rgba(248, 192, 106, 0) 15px,
+      rgba(248, 192, 106, 0.03) 15.5px,
+      rgba(248, 192, 106, 0) 16.5px
+    ),
+    radial-gradient(50% 520px at 5% 58%, rgba(43, 106, 120, 0.13) 0%, transparent 72%),
+    radial-gradient(45% 500px at 95% 78%, rgba(230, 123, 66, 0.11) 0%, transparent 72%);
+  background-repeat: no-repeat;
   color: var(--ink);
   font-family:
     Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
@@ -37,7 +53,7 @@ textarea {
 }
 
 select {
-  background: #fffaf6;
+  background: #100e11;
   border: 1px solid var(--line);
   border-radius: 8px;
   color: var(--ink);
@@ -139,15 +155,15 @@ a {
 
 .secondary-button,
 .icon-button {
-  background: #fffaf6;
+  background: rgba(255, 255, 255, 0.05);
   border-color: var(--line);
   color: var(--ink);
 }
 
 .secondary-button:hover,
 .icon-button:hover {
-  background: #f4ece7;
-  border-color: #caa9a4;
+  background: rgba(242, 157, 70, 0.14);
+  border-color: rgba(242, 157, 70, 0.45);
 }
 
 .visualizer-page {
@@ -719,7 +735,7 @@ a {
 }
 
 .editor-panel {
-  background: #fffaf6;
+  background: #121014;
   border: 1px solid var(--line);
   border-radius: 8px;
   overflow: hidden;
@@ -731,11 +747,11 @@ a {
 
 .editor-stage {
   background:
-    linear-gradient(45deg, #e2edf0 25%, transparent 25%),
-    linear-gradient(-45deg, #e2edf0 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #e2edf0 75%),
-    linear-gradient(-45deg, transparent 75%, #e2edf0 75%),
-    #f8fbfb;
+    linear-gradient(45deg, rgba(255, 255, 255, 0.045) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(255, 255, 255, 0.045) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.045) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.045) 75%),
+    #0e0c10;
   background-position:
     0 0,
     0 10px,
@@ -836,7 +852,7 @@ a {
 }
 
 .string-controls {
-  background: #fff4ee;
+  background: #141216;
   border-top: 1px solid var(--line);
   display: grid;
   gap: 12px;

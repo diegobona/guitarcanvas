@@ -1,5 +1,5 @@
 .page {
-  color: #192923;
+  color: var(--ink);
   margin: 0 auto;
   max-width: 1220px;
   padding: 32px clamp(20px, 4.5vw, 72px) 80px;
@@ -7,7 +7,7 @@
 
 .back {
   align-items: center;
-  color: #456458;
+  color: var(--muted);
   display: inline-flex;
   font-size: .9rem;
   font-weight: 650;
@@ -28,11 +28,11 @@
   gap: 16px 24px;
   padding-bottom: 20px;
   margin-bottom: 24px;
-  border-bottom: 1px solid #cccfc2;
+  border-bottom: 1px solid var(--line);
 }
 
 .offer h1 {
-  color: #192923;
+  color: var(--ink);
   font-family: Georgia, "Times New Roman", serif;
   font-size: clamp(2.25rem, 4.6vw, 3.75rem);
   font-weight: 500;
@@ -42,12 +42,12 @@
 }
 
 .offer h1 em {
-  color: #205143;
+  color: var(--accent);
   font-weight: inherit;
 }
 
 .lead, .panel p {
-  color: #56635b;
+  color: var(--muted);
   line-height: 1.55;
 }
 
@@ -70,23 +70,23 @@
 }
 
 .price span {
-  color: #56635b;
+  color: var(--muted);
   font-size: .87rem;
   line-height: 1.5;
 }
 
 .panel {
-  background: #fffdf7;
-  border: 1px solid #cdd2c6;
+  background: var(--panel);
+  border: 1px solid var(--line);
   border-radius: 16px;
-  box-shadow: 0 6px 25px #25352a08;
+  box-shadow: 0 24px 60px -28px rgba(0, 0, 0, 0.75);
   margin: 28px auto 0;
   max-width: 610px;
   padding: clamp(22px, 3.2vw, 36px);
 }
 
 .panel h2 {
-  color: #192923;
+  color: var(--ink);
   font-size: clamp(1.45rem, 2.4vw, 1.85rem);
   font-weight: 640;
   letter-spacing: -.045em;
@@ -99,7 +99,7 @@
 }
 
 .checkout {
-  border-bottom: 1px solid #d8dacd;
+  border-bottom: 1px solid var(--line);
   margin-bottom: 24px;
   padding-bottom: 24px;
 }
@@ -117,17 +117,17 @@
 }
 
 .form label {
-  color: #283c32;
+  color: var(--ink);
   font-size: .87rem;
   font-weight: 650;
   gap: 7px;
 }
 
 .form input, .form textarea {
-  background: #fffefa;
-  border: 1px solid #aeb9ad;
-  border-radius: 6px;
-  color: #192923;
+  background: #0e0c10;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  color: var(--ink);
   font-family: inherit;
   font-size: 1rem;
   font-weight: 400;
@@ -140,18 +140,18 @@
 }
 
 .form ::placeholder {
-  color: #6a756d;
+  color: #7e776f;
 }
 
 .action, .secondary {
   align-items: center;
-  background: #205143;
-  border: 1px solid #205143;
-  border-radius: 7px;
-  color: #fff;
+  background: var(--accent-grad);
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: var(--accent-ink);
   display: inline-flex;
   font-size: .94rem;
-  font-weight: 670;
+  font-weight: 700;
   gap: 8px;
   justify-content: center;
   line-height: 1.3;
@@ -162,16 +162,17 @@
 }
 
 .action:hover {
-  background: #14392c;
+  filter: brightness(1.06);
 }
 
 .secondary {
   background: transparent;
-  color: #205143;
+  border-color: rgba(255, 255, 255, 0.16);
+  color: var(--ink);
 }
 
 .secondary:hover {
-  background: #edf1e8;
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .page :focus-visible {
@@ -186,7 +187,7 @@
 }
 
 .footnote a {
-  color: #205143;
+  color: var(--accent);
   text-decoration: underline;
 }
 
