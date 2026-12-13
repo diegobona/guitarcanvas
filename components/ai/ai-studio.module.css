@@ -18,10 +18,12 @@
 .intro { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 16px; margin-bottom: 22px; }
 .intro h1 {
   margin: 0;
+  padding-bottom: 0.12em;
+  margin-bottom: -0.12em;
   font-family: "Space Grotesk", Inter, ui-sans-serif, system-ui, sans-serif;
   font-size: clamp(2rem, 3.4vw, 2.75rem);
   font-weight: 700;
-  line-height: 1.08;
+  line-height: 1.22;
   letter-spacing: -.035em;
   background: linear-gradient(95deg, #fbf8f2 0%, #f8d291 58%, #e67b42 100%);
   -webkit-background-clip: text;
