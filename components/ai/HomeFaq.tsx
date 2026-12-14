@@ -51,20 +51,20 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
   },
 ];
 
-const faqJsonLd = {
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  mainEntity: FAQ_ITEMS.map((item) => ({
-    "@type": "Question",
-    name: item.question,
-    acceptedAnswer: {
-      "@type": "Answer",
-      text: item.answer,
-    },
-  })),
-};
-
-export function HomeFaq() {
+export function HomeFaq({ guitar }: { guitar?: string }) {
+  const faqItems = guitar ? FAQ_ITEMS.map(item => item.id === "ai-tool-for-pickguards" ? {
+    ...item,
+    answer: `GuitarCanvas lets you design a ${guitar}-style pickguard, preview it on a guitar photo, and download artwork files for a one-time payment of $9.90. You can choose a pickup layout and right- or left-handed orientation.`,
+  } : item) : FAQ_ITEMS;
+  const faqJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqItems.map(item => ({
+      "@type": "Question",
+      name: item.question,
+      acceptedAnswer: { "@type": "Answer", text: item.answer },
+    })),
+  };
   return (
     <section id="faq" aria-labelledby="faq-title" className={styles.faq}>
       <script
@@ -73,7 +73,7 @@ export function HomeFaq() {
       />
       <h2 id="faq-title" className={styles.title}>Frequently asked questions</h2>
       <div className={styles.list}>
-        {FAQ_ITEMS.map((item) => (
+        {faqItems.map((item) => (
           <article key={item.id} id={item.id} className={styles.item}>
             <h3>{item.question}</h3>
             <p>{item.answer}</p>

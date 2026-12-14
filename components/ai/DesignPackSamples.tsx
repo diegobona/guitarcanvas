@@ -1,21 +1,25 @@
 import Image from "next/image";
 import { ArrowUpRight, Download } from "lucide-react";
 import { designPackPrice } from "@/lib/ai/offer";
+import type { PickguardFamily } from "@/lib/seo/pages";
 import styles from "./design-pack-samples.module.css";
 
-const samplePath = "/samples/design-pack";
-const pdfUrl = `${samplePath}/reference.pdf`;
+const artworkPath = "/samples/design-pack";
+export const designPackSamplePath = (family?: PickguardFamily) => family === "Tele" ? `${artworkPath}/tele` : artworkPath;
 const pdfPages = [
   { number: 1, title: "Final artwork" },
   { number: 2, title: "Pickguard placement" },
 ];
 
-export function DesignPackSamples() {
+export function DesignPackSamples({ family }: { family?: PickguardFamily }) {
+  const samplePath = designPackSamplePath(family);
+  const pdfUrl = `${samplePath}/reference.pdf`;
+  const shape = family === "Tele" ? "Telecaster-style" : "Strat-style";
   return (
     <section className={styles.samples} id="design-pack-samples" aria-labelledby="samples-title">
       <header className={styles.header}>
         <h2 id="samples-title" className={styles.title}>Inside the {designPackPrice} design pack</h2>
-        <p>Explore the sample files for <em>Afterglow</em>, a sunset and ocean waves on a Strat-style guard.</p>
+        <p>Explore the sample files for <em>Afterglow</em>, a sunset and ocean waves on a {shape} guard.</p>
       </header>
 
       <div className={styles.fileGrid}>
@@ -28,7 +32,7 @@ export function DesignPackSamples() {
             <Image
               unoptimized
               src={`${samplePath}/pickguard.webp`}
-              alt="A sunset and waves clipped into a pickguard, with the checkerboard visible around the outline and through the pickup openings."
+              alt={`A sunset and waves clipped into a ${shape} pickguard with a transparent background and pickup openings.`}
               width={380}
               height={420}
               className={styles.guard}
@@ -37,7 +41,7 @@ export function DesignPackSamples() {
           <div className={styles.fileInfo}>
             <h3>Transparent pickguard PNG</h3>
             <p>Place the shaped artwork over a guitar photo. The background and openings are transparent.</p>
-            <a className={styles.action} href={`${samplePath}/pickguard.png`} download="guitarcanvas-sample-pickguard.png">
+            <a className={styles.action} href={`${samplePath}/pickguard.png`} download={family === "Tele" ? "guitarcanvas-sample-telecaster-pickguard.png" : "guitarcanvas-sample-pickguard.png"}>
               <Download size={16} aria-hidden="true" /> Download sample PNG
             </a>
           </div>
@@ -54,7 +58,7 @@ export function DesignPackSamples() {
               >
                 <Image
                   unoptimized
-                  src={`${samplePath}/pdf-${number}.webp`}
+                  src={`${number === 1 ? artworkPath : samplePath}/pdf-${number}.webp`}
                   alt=""
                   width={210}
                   height={297}
@@ -75,12 +79,12 @@ export function DesignPackSamples() {
       </div>
 
       <div className={styles.source}>
-        <Image unoptimized src={`${samplePath}/artwork.webp`} width={72} height={72} alt="Afterglow, the full square artwork." className={styles.swatch} />
+        <Image unoptimized src={`${artworkPath}/artwork.webp`} width={72} height={72} alt="Afterglow, the full square artwork." className={styles.swatch} />
         <div>
           <h3>Original artwork PNG</h3>
           <p>The full pattern before cropping, ready to share with your maker.</p>
         </div>
-        <a className={styles.action} href={`${samplePath}/artwork.png`} download="guitarcanvas-sample-artwork.png">
+        <a className={styles.action} href={`${artworkPath}/artwork.png`} download="guitarcanvas-sample-artwork.png">
           <Download size={16} aria-hidden="true" /> Download artwork
         </a>
       </div>

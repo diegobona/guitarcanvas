@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { seoLandingPages } from "@/lib/seo/pages";
+import { pickguardCategories } from "@/lib/seo/pages";
 import { AccountMenu } from "./AccountMenu";
 
 function Wordmark() {
@@ -63,11 +63,10 @@ export function SiteFooter() {
           />
         </a>
       </div>
-      <nav aria-label="Pickguard design guides">
-        {seoLandingPages.map(({ slug, heading }) => (
-          <Link key={slug} href={`/${slug}/`}>{heading}</Link>
+      <nav aria-label="Pickguard categories">
+        {Object.values(pickguardCategories).map(({ slug, label }) => (
+          <Link key={slug} href={`/${slug}/`}>{label}</Link>
         ))}
-        <Link href="/pickguard-visualizer/">Guitar Pickguard Visualizer</Link>
         <a href="mailto:zw83716@gmail.com">Contact: zw83716@gmail.com</a>
       </nav>
     </footer>

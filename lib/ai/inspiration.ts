@@ -1,5 +1,6 @@
 import type { DesignStyle } from "./contracts";
 import type { AiPreviewShape } from "./pickguardOptions";
+import { pickguardCategories } from "../seo/pages";
 
 export type Inspiration = { shape: AiPreviewShape; title: string; family: string; artId: number; color: string; style: DesignStyle; prompt: string };
 
@@ -8,8 +9,7 @@ function studySlug(title: string) {
 }
 
 export function getInspirationHref(item: Inspiration) {
-  if (item.family === "Strat") return "/strat-pickguard-designer/";
-  if (item.family === "Tele") return "/telecaster-pickguard-designer/";
+  if (item.family === "Strat" || item.family === "Tele") return `/${pickguardCategories[item.family].slug}/`;
   return `/pickguard-visualizer/?shape=${encodeURIComponent(item.shape)}&study=${encodeURIComponent(studySlug(item.title))}`;
 }
 

@@ -1,54 +1,60 @@
-export type SeoLandingPage = {
+export const pickguardCategories = {
+  Strat: {
+    slug: "strat-pickguard-designer",
+    label: "Strat Pickguard",
+    guitar: "Strat",
+  },
+  Tele: {
+    slug: "telecaster-pickguard-designer",
+    label: "Telecaster Pickguard",
+    guitar: "Telecaster",
+  },
+} as const;
+
+export type PickguardFamily = keyof typeof pickguardCategories;
+
+export function studioReturnPath(value: unknown): string {
+  for (const { slug } of Object.values(pickguardCategories)) {
+    const path = `/${slug}`;
+    if (value === path || value === `${path}/`) return `${path}/`;
+  }
+  return "/";
+}
+
+type SeoLandingPage = {
   slug: string;
   title: string;
   description: string;
-  heading: string;
-  intro: string;
-  bullets: string[];
   keywords: string[];
-  toolHref: string;
-};
+} & (
+  { family: PickguardFamily }
+  | { family?: undefined; heading: string; intro: string; bullets: string[]; toolHref: string }
+);
 
 export const seoLandingPages: SeoLandingPage[] = [
   {
-    slug: "strat-pickguard-designer",
-    title: "Strat Pickguard Designer",
+    slug: pickguardCategories.Strat.slug,
+    family: "Strat",
+    title: pickguardCategories.Strat.label,
     description:
-      "Design Strat pickguard mockups online. Upload your Stratocaster-style guitar photo, preview a custom pickguard, and export visual references.",
-    heading: "Strat Pickguard Designer",
-    intro:
-      "Use GuitarCanvas to preview a custom Strat pickguard on your own guitar photo before you order material, print a reference, or compare design ideas.",
-    bullets: [
-      "Upload your Strat photo, choose the Strat outline, and position it over your existing guard.",
-      "Compare tortoiseshell, pearl, mint, and black finishes on the same guitar.",
-      "Export visual mockups and print references for discussion with a maker or shop.",
-    ],
+      "Design a custom Strat pickguard. Choose a pickup layout, preview it on a Strat or your own guitar photo, and download your artwork.",
     keywords: [
       "strat pickguard designer",
       "strat guitar pickguards",
       "custom guitar pickguards strat",
     ],
-    toolHref: "/pickguard-visualizer/?intent=strat",
   },
   {
-    slug: "telecaster-pickguard-designer",
-    title: "Telecaster Pickguard Designer",
+    slug: pickguardCategories.Tele.slug,
+    family: "Tele",
+    title: pickguardCategories.Tele.label,
     description:
-      "Preview Telecaster pickguard ideas online with GuitarCanvas. Upload a guitar photo, place a custom pickguard image, and export mockups.",
-    heading: "Telecaster Pickguard Designer",
-    intro:
-      "Try Telecaster pickguard ideas in context so you can compare color, material, and artwork choices on a real guitar photo.",
-    bullets: [
-      "Use a Telecaster-style guitar photo as the visual base.",
-      "Compare custom pickguard artwork without editing software.",
-      "Create visual mockups that help communicate the design direction.",
-    ],
+      "Design a custom Telecaster pickguard. Explore Tele, Custom, Deluxe and Thinline shapes, preview your artwork, and download design files.",
     keywords: [
       "telecaster pickguard designer",
       "telecaster guitar pickguard",
       "guitar pickguard telecaster",
     ],
-    toolHref: "/pickguard-visualizer/?intent=telecaster",
   },
   {
     slug: "custom-guitar-pickguard-designer",

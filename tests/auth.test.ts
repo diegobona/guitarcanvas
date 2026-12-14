@@ -41,8 +41,8 @@ async function fixture(t: TestContext) {
   await db.batch(migration.split(";").map(s => s.trim()).filter(Boolean).map(s => db.prepare(s)));
   const post = (path: string, cookie = "", body = {}) => mf.dispatchFetch(origin + path, { method: "POST", headers: { Origin: origin, "Content-Type": "application/json", Cookie: cookie }, body: JSON.stringify(body) });
   const get = (path: string, cookie = "") => mf.dispatchFetch(origin + path, { headers: { Cookie: cookie }, redirect: "manual" });
-  async function start(sub = "alice", claims: Record<string, unknown> = {}) {
-    const response = await post("/api/payments/login"); assert.equal(response.status, 200);
+  async function start(sub = "alice", claims: Record<string, unknown> = {}, returnPath?: string) {
+    const response = await post("/api/payments/login", "", { returnPath }); assert.equal(response.status, 200);
     const { url: href } = await response.json() as { url: string }; const url = new URL(href);
     assert.equal(url.origin, "https://accounts.google.com"); assert.equal(url.searchParams.get("scope"), "openid email");
     const code = randomUUID(); pending.set(code, { nonce: url.searchParams.get("nonce")!, challenge: url.searchParams.get("code_challenge")!, sub, claims });
@@ -91,6 +91,17 @@ it("rejects callback CSRF, state replay, and expired sessions", async t => {
   assert.match((await f.get(flow.path, flow.cookie)).headers.get("Location")!, /signin=failed/); assert.equal(f.exchanges(), 1);
   const cookie = await f.login(); await f.db.prepare("UPDATE auth_sessions SET expires_at=0").run();
   assert.equal((await f.post("/api/payments/guest", cookie)).status, 401);
+});
+
+it("returns to the same studio category after Google sign-in or cancellation", async t => {
+  const f = await fixture(t);
+  const tele = await f.start("alice", {}, "/telecaster-pickguard-designer/");
+  assert.equal((await f.get(tele.path, tele.cookie)).headers.get("Location"), origin + "/telecaster-pickguard-designer/?signin=success");
+  const strat = await f.start("alice", {}, "/strat-pickguard-designer");
+  const cancelled = strat.path.replace(/&code=.*/, "&error=access_denied");
+  assert.equal((await f.get(cancelled, strat.cookie)).headers.get("Location"), "/strat-pickguard-designer/?signin=failed");
+  const unknown = await f.start("alice", {}, "//outside.example/");
+  assert.equal((await f.get(unknown.path, unknown.cookie)).headers.get("Location"), origin + "/?signin=success");
 });
 
 it("returns only the current account email to the header and clears it after logout", async t => {

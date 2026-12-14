@@ -2,7 +2,7 @@
 
 import { ChevronDown, Download, ImagePlus, LoaderCircle, RefreshCw, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { DesignPackSamples } from "./DesignPackSamples";
+import { DesignPackSamples, designPackSamplePath } from "./DesignPackSamples";
 import { InspirationGallery } from "./InspirationGallery";
 import { HomeFaq } from "./HomeFaq";
 import { MakerGuide } from "./MakerGuide";
@@ -28,6 +28,7 @@ import {
   type SampleGuitarId,
 } from "@/lib/ai/sampleGuitars";
 import { getTemplateById } from "@/lib/pickguard/templates";
+import { pickguardCategories, type PickguardFamily } from "@/lib/seo/pages";
 import styles from "./ai-studio.module.css";
 
 type Draft = {
@@ -40,7 +41,7 @@ const initialDraft: Draft = {
   reference: null, placement: defaultArtworkPlacement,
   transform: { x: 0, y: 0, scale: 1, rotation: 0 }, revision: "",
 };
-let savedDraft: Draft | undefined;
+const savedDrafts: Partial<Record<PickguardFamily | "all", Draft>> = {};
 let savedSession: AiSession | null = null;
 
 const errorText = (error: unknown) => error instanceof Error ? error.message : "Something went wrong. Please try again.";
@@ -62,10 +63,18 @@ const bodyBackdrops = [
 
 type BodyBackdropId = (typeof bodyBackdrops)[number]["id"];
 
-export function AiDesignStudio() {
+export function AiDesignStudio({ family }: { family?: PickguardFamily }) {
+  const draftScope = family ?? "all";
+  const storageKey = family ? `guitarcanvas-ai-prompt-${family}` : "guitarcanvas-ai-prompt";
+  const category = family ? pickguardCategories[family] : undefined;
+  const availableShapes = family ? aiPickguardShapes.filter(shape => shape.group === family) : aiPickguardShapes;
+  const availableGuitars = family
+    ? sampleGuitars.filter(guitar => getAiPickguardShape(guitar.shape).group === family)
+    : sampleGuitars;
+  const samplePath = designPackSamplePath(family);
   const [draft, setDraft] = useState<Draft>(() => {
-    const draft = savedDraft ?? initialDraft;
-    const shape = getAiPickguardShape(draft.shape).id;
+    const draft = savedDrafts[draftScope] ?? initialDraft;
+    const shape = (availableShapes.find(shape => shape.id === draft.shape) ?? availableShapes[0]).id;
     return { ...draft, shape, layout: normalizeAiPickupLayout(shape, draft.layout) };
   });
   const [session, setSession] = useState<AiSession | null>(() => savedSession);
@@ -82,7 +91,7 @@ export function AiDesignStudio() {
   const [previewAttempt, setPreviewAttempt] = useState(0);
   const [previewMode, setPreviewMode] = useState<"guard" | "guitar">("guard");
   const [backdropId, setBackdropId] = useState<BodyBackdropId>("studio");
-  const [sampleGuitarId, setSampleGuitarId] = useState<SampleGuitarId>("strat-sunburst");
+  const [sampleGuitarId, setSampleGuitarId] = useState<SampleGuitarId>(availableGuitars[0].id);
   const [samplePlacements, setSamplePlacements] = useState<Record<SampleGuitarId, ArtworkPlacement>>(createInitialSamplePlacements);
   const [sampleUploadInvite, setSampleUploadInvite] = useState(false);
   const [useUploadedPhoto, setUseUploadedPhoto] = useState(false);
@@ -92,7 +101,7 @@ export function AiDesignStudio() {
   const [exportError, setExportError] = useState<string | null>(null);
   const exporting = exportKind !== null;
   const alive = useRef(false);
-  const promptEdited = useRef(savedDraft !== undefined);
+  const promptEdited = useRef(savedDrafts[draftScope] !== undefined);
   const purchaseDialog = useRef<HTMLDialogElement>(null);
   const refInput = useRef<HTMLInputElement>(null);
   const guitarInput = useRef<HTMLInputElement>(null);
@@ -104,13 +113,16 @@ export function AiDesignStudio() {
     if ("prompt" in values || "style" in values) promptEdited.current = true;
     setDraft(previous => {
       const next = { ...previous, ...values };
-      savedDraft = next;
-      if ("prompt" in values || "style" in values) {
-        try { sessionStorage.setItem("guitarcanvas-ai-prompt", JSON.stringify({ prompt: next.prompt, style: next.style })); } catch { /* Editing still works when browser storage is unavailable. */ }
+      savedDrafts[draftScope] = next;
+      if ("prompt" in values || "style" in values || (family && ("shape" in values || "layout" in values || "leftHanded" in values))) {
+        const { prompt, style, shape, layout, leftHanded } = next;
+        try {
+          sessionStorage.setItem(storageKey, JSON.stringify(family ? { prompt, style, shape, layout, leftHanded } : { prompt, style }));
+        } catch { /* Editing still works when browser storage is unavailable. */ }
       }
       return next;
     });
-  }, []);
+  }, [draftScope, family, storageKey]);
   const updateSession = useCallback((next: AiSession | null) => {
     savedSession = next;
     if (!alive.current) return;
@@ -119,11 +131,11 @@ export function AiDesignStudio() {
       setDraft(previous => {
         const first = next.designs.find(design => design.status === "complete");
         const nextDraft = { ...previous, ...(promptEdited.current ? {} : { prompt: next.prompt, style: next.style }), selectedId: previous.selectedId ?? first?.id ?? null };
-        savedDraft = nextDraft;
+        savedDrafts[draftScope] = nextDraft;
         return nextDraft;
       });
     }
-  }, []);
+  }, [draftScope]);
   const refresh = useCallback(async (quiet = false) => {
     try {
       const data = await readAiSession();
@@ -141,9 +153,15 @@ export function AiDesignStudio() {
     const restorePrompt = () => {
       if (promptEdited.current) return;
       try {
-        const stored = JSON.parse(sessionStorage.getItem("guitarcanvas-ai-prompt") ?? "null");
+        const stored = JSON.parse(sessionStorage.getItem(storageKey) ?? "null");
         if (stored && typeof stored.prompt === "string" && designStyles.some(style => style.id === stored.style)) {
-          patch({ prompt: stored.prompt.slice(0, 1200), style: stored.style });
+          const shape = family && typeof stored.shape === "string" ? getAiPickguardShape(stored.shape) : undefined;
+          const config = shape && shape.id === stored.shape && shape.group === family ? {
+            shape: shape.id,
+            layout: normalizeAiPickupLayout(shape.id, stored.layout),
+            leftHanded: stored.leftHanded === true,
+          } : {};
+          patch({ ...config, prompt: stored.prompt.slice(0, 1200), style: stored.style });
         }
       } catch { /* Ignore an unavailable or outdated draft. */ }
     };
@@ -157,7 +175,7 @@ export function AiDesignStudio() {
       if (alive.current) setChecking(false);
     });
     return () => { alive.current = false; };
-  }, [patch, updateSession]);
+  }, [family, patch, storageKey, updateSession]);
 
   const hasPending = session?.designs.some(design => design.status === "pending") ?? false;
   useEffect(() => {
@@ -183,14 +201,14 @@ export function AiDesignStudio() {
     setRenderedTransform(null);
     setError(null);
     setExportError(null);
-  }, [patch, draft.prompt, draft.style]);
+  }, [patch, draft.prompt, draft.style, setRenderedTransform]);
 
   const showPaidArtwork = useCallback((design: PaidDesign) => {
     if (!design.imageUrl) return;
     setLocalArtwork({ url: design.imageUrl, previewUrl: design.previewUrl, filename: `guitarcanvas-${design.id}`, id: design.id, prompt: design.prompt, style: design.style, paid: true });
     patch({ placement: defaultArtworkPlacement });
     setPreviewMode("guard"); setRenderedTransform(null); setExportError(null);
-  }, [patch]);
+  }, [patch, setRenderedTransform]);
 
   useEffect(() => {
     if (!localArtwork) return;
@@ -419,7 +437,7 @@ export function AiDesignStudio() {
               <ImagePlus size={15} aria-hidden />
               {localLanguage ? "上传我的吉他照片" : "Upload my guitar photo"}
             </button>
-            {sampleGuitars.map(guitar => (
+            {availableGuitars.map(guitar => (
               <button key={guitar.id} type="button" className={styles.inviteSampleLink} onClick={() => selectSampleGuitar(guitar.id)}>
                 {localLanguage ? `试看 ${guitar.label}` : `Try ${guitar.label}`}
               </button>
@@ -462,7 +480,7 @@ export function AiDesignStudio() {
       </> : <>
         <div className={styles.sampleGuitarBar} role="group" aria-label={localLanguage ? "选择示例吉他" : "Calibrated sample guitars"}>
           <span>{localLanguage ? "校准样琴" : "Calibrated guitars"}</span>
-          {sampleGuitars.map(guitar => (
+          {availableGuitars.map(guitar => (
             <button
               key={guitar.id}
               type="button"
@@ -516,7 +534,7 @@ export function AiDesignStudio() {
   return (
     <main className={styles.page}>
       <header className={styles.intro}>
-        <h1>Design your custom guitar pickguard</h1>
+        <h1>Design your custom {category?.guitar ?? "guitar"} pickguard</h1>
         <a className={styles.sampleJump} href={localArtwork ? "#local-sample-files" : "#design-pack-samples"}
           onClick={() => { if (sampleDisclosure.current) sampleDisclosure.current.open = true; }}>See sample files &darr;</a>
         <p>Upload a photo of your guitar, try finishes in the visualizer, and download print-ready artwork files — then take them to any pickguard maker.</p>
@@ -538,7 +556,7 @@ export function AiDesignStudio() {
             <StudioPicker<PreviewShape>
               label="Shape"
               variant="shape"
-              options={aiPickguardShapes}
+              options={availableShapes}
               value={draft.shape}
               disabled={Boolean(uploading)}
               onChange={chooseShape}
@@ -585,27 +603,27 @@ export function AiDesignStudio() {
               <ol className={styles.workflowSteps} aria-label="How it works">
                 <li>
                   <button type="button" className={styles.stepCard} onClick={() => document.getElementById("design-prompt")?.focus()}>
-                    <span className={styles.stepThumb}><img src="/samples/design-pack/pickguard.webp" alt="" /></span>
+                    <span className={styles.stepThumb}><img src={`${samplePath}/pickguard.webp`} alt="" /></span>
                     <span>
                       <small>Step 1</small>
                       <strong>Generate pickguard art</strong>
-                      <em>24 shapes &middot; right or left-handed</em>
+                      <em>{availableShapes.length === 1 ? "Strat shape" : `${availableShapes.length} shapes`} &middot; right or left-handed</em>
                     </span>
                   </button>
                 </li>
                 <li>
                   <button type="button" className={styles.stepCard} data-active={previewMode === "guitar" ? "true" : undefined} onClick={openRealGuitarView}>
-                    <span className={styles.stepThumb}><img src="/images/sample-guitars/strat-sunburst.jpg" alt="" /></span>
+                    <span className={styles.stepThumb}><img src={availableGuitars[0].photo.dataUrl} alt="" /></span>
                     <span>
                       <small>Step 2</small>
                       <strong>Try on a real guitar</strong>
-                      <em>Calibrated Strat &amp; Tele or your photo</em>
+                      <em>{category ? `Calibrated ${category.guitar} or your photo` : "Calibrated Strat & Tele or your photo"}</em>
                     </span>
                   </button>
                 </li>
                 <li>
                   <a className={styles.stepCard} href="#design-pack-samples">
-                    <span className={styles.stepThumb}><img src="/samples/design-pack/pdf-2.webp" alt="" /></span>
+                    <span className={styles.stepThumb}><img src={`${samplePath}/pdf-2.webp`} alt="" /></span>
                     <span>
                       <small>Step 3</small>
                       <strong>Download print-ready files</strong>
@@ -651,9 +669,9 @@ export function AiDesignStudio() {
           {localArtwork ? (
             <details key={localArtwork.url} id="local-sample-files" className={styles.sampleDisclosure} ref={sampleDisclosure}>
               <summary>See sample files <ChevronDown size={16} aria-hidden /></summary>
-              <DesignPackSamples />
+              <DesignPackSamples family={family} />
             </details>
-          ) : <><DesignPackSamples /><MakerGuide shape={selectedShape.label} layout={pickupLabel} /></>}
+          ) : <><DesignPackSamples family={family} /><MakerGuide shape={selectedShape.label} layout={pickupLabel} /></>}
           {session && !localPreview && (
             <details className={styles.yourFiles} onToggle={event => setHistoryOpen(event.currentTarget.open)}>
               <summary>Your saved designs <ChevronDown size={16} aria-hidden /></summary>
@@ -703,14 +721,14 @@ export function AiDesignStudio() {
           <p className={styles.purchasePrice}><strong>{designPackPrice}</strong><span>USD &middot; one-time price</span></p>
           <p>{designPackGenerationSummary} Your chosen design comes with the original artwork, a transparent PNG and a printable reference PDF.</p>
           <a className={styles.offerSamples} href="#design-pack-samples" onClick={() => purchaseDialog.current?.close()}>
-            <span className={styles.offerCutout}><img src="/samples/design-pack/pickguard.webp" alt="" /></span>
-            <span className={styles.offerPages}><img src="/samples/design-pack/pdf-2.webp" alt="" /></span>
+            <span className={styles.offerCutout}><img src={`${samplePath}/pickguard.webp`} alt="" /></span>
+            <span className={styles.offerPages}><img src={`${samplePath}/pdf-2.webp`} alt="" /></span>
             <strong>View sample files &darr;</strong>
           </a>
           <div className={styles.purchaseActions}><button className={styles.secondary} type="button" onClick={() => purchaseDialog.current?.close()}>Keep editing</button><button className={styles.primary} type="button" onClick={() => window.location.reload()}>Refresh page</button></div>
         </div>
       </dialog>
-      <InspirationGallery disabled={generating || exporting || Boolean(uploading)} onChoose={example => {
+      <InspirationGallery guitarFamily={family} disabled={generating || exporting || Boolean(uploading)} onChoose={example => {
         const shape = getAiPickguardShape(example.shape);
         patch({ shape: shape.id, layout: shape.defaultLayout, prompt: example.prompt, style: example.style });
         syncPreviewForConfig(shape.id, shape.defaultLayout, draft.leftHanded);
@@ -718,7 +736,7 @@ export function AiDesignStudio() {
         document.getElementById("brief-title")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
         document.getElementById("design-prompt")?.focus({ preventScroll: true });
       }} />
-      <HomeFaq />
+      <HomeFaq guitar={category?.guitar} />
       <footer className={styles.scope}>AI-generated digital artwork. Printing and physical pickguards are not included.</footer>
     </main>
   );

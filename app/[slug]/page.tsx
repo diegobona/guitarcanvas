@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { AiDesignStudio } from "@/components/ai/AiDesignStudio";
 import { getSeoLandingPage, seoLandingPages } from "@/lib/seo/pages";
 
 type LandingPageProps = {
@@ -29,12 +30,12 @@ export async function generateMetadata({
     description: page.description,
     keywords: page.keywords,
     alternates: {
-      canonical: `/${page.slug}`,
+      canonical: `/${page.slug}/`,
     },
     openGraph: {
       title: page.title,
       description: page.description,
-      url: `/${page.slug}`,
+      url: `/${page.slug}/`,
       type: "website",
     },
     twitter: {
@@ -51,6 +52,10 @@ export default async function SeoLandingPage({ params }: LandingPageProps) {
 
   if (!page) {
     notFound();
+  }
+
+  if (page.family) {
+    return <AiDesignStudio key={page.family} family={page.family} />;
   }
 
   return (

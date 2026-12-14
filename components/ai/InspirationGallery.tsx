@@ -4,22 +4,24 @@ import { useState, type CSSProperties } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { getInspirationAnchorText, getInspirationHref, inspirations, type Inspiration } from "@/lib/ai/inspiration";
 import { getAiPickguardShape } from "@/lib/ai/pickguardOptions";
+import type { PickguardFamily } from "@/lib/seo/pages";
 import sources from "@/lib/ai/inspiration-sources.json";
 import styles from "./inspiration-gallery.module.css";
 
 const families = ["All shapes", "Strat", "Tele", "Offset", "SG / Les Paul / ES", "Bass"];
 const showArtworkCredits = false;
-export function InspirationGallery({ onChoose, disabled }: { onChoose: (example: Inspiration) => void; disabled: boolean }) {
+export function InspirationGallery({ onChoose, disabled, guitarFamily }: { onChoose: (example: Inspiration) => void; disabled: boolean; guitarFamily?: PickguardFamily }) {
   const [family, setFamily] = useState("All shapes");
-  const visible = inspirations.filter(item => family === "All shapes" || item.family === family);
+  const activeFamily = guitarFamily ?? family;
+  const visible = inspirations.filter(item => activeFamily === "All shapes" || item.family === activeFamily);
   return <section className={styles.gallery} aria-labelledby="inspiration-title" id="inspiration">
     <div className={styles.heading}>
       <div><p className={styles.eyebrow}>A little inspiration</p><h2 id="inspiration-title">Find your next look.</h2></div>
-      <p>From classic curves to offset shapes.<br />Choose a direction, then make it yours.</p>
+      <p>{!guitarFamily && <>From classic curves to offset shapes.<br /></>}Choose a direction, then make it yours.</p>
     </div>
-    <div className={styles.filters} role="group" aria-label="Filter inspiration by shape family">
+    {!guitarFamily && <div className={styles.filters} role="group" aria-label="Filter inspiration by shape family">
       {families.map(name => <button type="button" key={name} aria-pressed={family === name} onClick={() => setFamily(name)}>{name}</button>)}
-    </div>
+    </div>}
     <p className={styles.count} aria-live="polite">{visible.length} design {visible.length === 1 ? "study" : "studies"}</p>
     <div className={styles.grid}>
       {visible.map(item => {

@@ -88,6 +88,22 @@ async function fixture(context: TestContext, overrides: Record<string, string> =
 }
 
 describe("Guest Stripe checkout and paid generation ledger", () => {
+  it("returns to the originating category from Checkout with a fallback for unknown paths", async t => {
+    const f = await fixture(t);
+    const cookie = await f.guest();
+    for (const [returnPath, expected] of [
+      ["/telecaster-pickguard-designer/", "/telecaster-pickguard-designer/"],
+      ["/strat-pickguard-designer", "/strat-pickguard-designer/"],
+      ["//outside.example/", "/"],
+    ]) {
+      const response = await f.post("checkout", { requestId: randomUUID(), returnPath }, cookie);
+      assert.equal(response.status, 200);
+      const params = f.creates.at(-1)!;
+      assert.equal(params.get("success_url"), `${origin}${expected}?checkout=success&session_id={CHECKOUT_SESSION_ID}`);
+      assert.equal(params.get("cancel_url"), `${origin}${expected}?checkout=cancelled`);
+    }
+  });
+
   it("revokes a refunded pack without charging its past usage to a new pack", async t => {
     const f = await fixture(t); const cookie = await f.guest(); const first = await f.paid(cookie);
     const made = await (await f.post("generate", input(), cookie)).json() as {design: PaidDesign};

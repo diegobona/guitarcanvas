@@ -1367,7 +1367,8 @@ describe("visualizer copy", () => {
     assert.doesNotMatch(homePage, /Open visualizer/);
     assert.doesNotMatch(homePage, /home-shell/);
     assert.match(layout, /<SiteFooter/);
-    assert.match(footer, /seoLandingPages\.map/);
+    assert.match(footer, /Object\.values\(pickguardCategories\)\.map/);
+    assert.doesNotMatch(footer, /pickguard-visualizer|seoLandingPages/);
     assert.match(studio, /href="\/#design-pack-samples"/);
   });
 
@@ -1397,11 +1398,11 @@ describe("visualizer copy", () => {
 
     assert.match(dynamicPage, /generateStaticParams/);
     assert.match(dynamicPage, /generateMetadata/);
-    assert.match(dynamicPage, /Open the pickguard visualizer/);
+    assert.match(dynamicPage, /<AiDesignStudio key=\{page\.family\} family=\{page\.family\}/);
     assert.match(dynamicPage, /page\.toolHref/);
     assert.match(seoPages, /toolHref/);
-    assert.match(seoPages, /\/pickguard-visualizer\/\?intent=strat/);
-    assert.match(seoPages, /\/pickguard-visualizer\/\?intent=telecaster/);
+    assert.match(seoPages, /label: "Strat Pickguard"/);
+    assert.match(seoPages, /label: "Telecaster Pickguard"/);
   });
 });
 

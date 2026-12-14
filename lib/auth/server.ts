@@ -1,5 +1,6 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
-import { HttpError, assertSameOrigin, json } from "../ai/server";
+import { HttpError, assertSameOrigin, json, readJson } from "../ai/server";
+import { studioReturnPath } from "../seo/pages";
 
 export type AuthEnv = { AI_DB: D1Database; GOOGLE_AUTH_ENABLED?: string; GOOGLE_CLIENT_ID?: string; GOOGLE_CLIENT_SECRET?: string; STRIPE_EXPECT_LIVE?: string; LOCAL_PAYMENT_POLLING?: string };
 type Identity = { id: string; email: string; guest_id: string };
@@ -10,6 +11,7 @@ const mode = (env: AuthEnv) => env.STRIPE_EXPECT_LIVE === "true" ? "live" : "tes
 export const authRequired = (env: AuthEnv) => env.GOOGLE_AUTH_ENABLED === "true";
 const random = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2,"0")).join("");
 const readCookie = (request: Request, name: string) => request.headers.get("Cookie")?.split(";").map(v=>v.trim()).find(v=>v.startsWith(name+"="))?.slice(name.length+1);
+const readLoginState = (request: Request) => readCookie(request, stateName)?.split("~", 2) ?? [];
 const hash = async (value: string) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,"0")).join("");
 function cookie(request: Request, name: string, value: string, age: number, path = "/") {
   return `${name}=${value}; Path=${path}; HttpOnly; SameSite=Lax; Max-Age=${age}${new URL(request.url).protocol === "https:" ? "; Secure" : ""}`;
@@ -31,6 +33,7 @@ export async function beginGoogleLogin(request: Request, env: AuthEnv) {
   assertSameOrigin(request);
   if (!authRequired(env) || !env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) throw new HttpError(503,"AUTH_UNAVAILABLE","Google sign-in is temporarily unavailable.");
   const base=origin(request,env);const state=random();const verifier=random();const nonce=random();
+  const returnPath = studioReturnPath(request.body ? (await readJson(request)).returnPath : undefined);
   const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier)));
   const challenge=btoa(String.fromCharCode(...digest)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
   await env.AI_DB.batch([
@@ -39,12 +42,14 @@ export async function beginGoogleLogin(request: Request, env: AuthEnv) {
   ]);
   const url=new URL("https://accounts.google.com/o/oauth2/v2/auth");
   url.search=new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID,redirect_uri:base+"/api/auth/google/callback",response_type:"code",scope:"openid email",state,nonce,code_challenge:challenge,code_challenge_method:"S256",prompt:"select_account"}).toString();
-  return json({url:url.href},200,{"Set-Cookie":cookie(request,stateName,state,600,"/api/auth/google/callback")});
+  const stateCookie = returnPath === "/" ? state : `${state}~${returnPath}`;
+  return json({url:url.href},200,{"Set-Cookie":cookie(request,stateName,stateCookie,600,"/api/auth/google/callback")});
 }
 
 async function callback(request: Request, env: AuthEnv) {
   const base=origin(request,env);const url=new URL(request.url);const state=url.searchParams.get("state");
-  if (!authRequired(env) || !state || !/^[a-f0-9]{64}$/.test(state) || state!==readCookie(request,stateName)) throw new Error("Invalid OAuth state");
+  const [cookieState, returnPath] = readLoginState(request);
+  if (!authRequired(env) || !state || !/^[a-f0-9]{64}$/.test(state) || state!==cookieState) throw new Error("Invalid OAuth state");
   const saved=await env.AI_DB.prepare("DELETE FROM auth_states WHERE state_hash=? AND expires_at>? RETURNING *")
     .bind(await hash(state),Date.now()).first<{verifier:string;nonce:string}>();
   if (!saved || url.searchParams.has("error") || !url.searchParams.get("code")) throw new Error("Login not completed");
@@ -67,7 +72,7 @@ async function callback(request: Request, env: AuthEnv) {
     env.AI_DB.prepare("DELETE FROM auth_sessions WHERE expires_at<?").bind(Date.now()),
     env.AI_DB.prepare("INSERT INTO auth_sessions(token_hash,user_id,mode,expires_at) VALUES(?,?,?,?)").bind(await hash(token),user.id,mode(env),Date.now()+30*86_400_000),
   ]);
-  const headers=new Headers({Location:base+"/?signin=success","Cache-Control":"no-store","Referrer-Policy":"no-referrer"});
+  const headers=new Headers({Location:base+studioReturnPath(returnPath)+"?signin=success","Cache-Control":"no-store","Referrer-Policy":"no-referrer"});
   headers.append("Set-Cookie",cookie(request,sessionName,token,30*86400));
   headers.append("Set-Cookie",cookie(request,stateName,"",0,"/api/auth/google/callback"));
   headers.append("Set-Cookie",cookie(request,"gc_paid_guest","",0,"/api/payments"));
@@ -91,6 +96,7 @@ export async function handleAuth(request: Request, env: AuthEnv) {
     if (new URL(request.url).pathname !== "/api/auth/google/callback") {
       return error instanceof HttpError ? json({message:error.message},error.status) : json({message:"Sign-in service is temporarily unavailable."},503);
     }
-    return new Response(null,{status:303,headers:{Location:"/?signin=failed","Cache-Control":"no-store","Referrer-Policy":"no-referrer","Set-Cookie":cookie(request,stateName,"",0,"/api/auth/google/callback")}});
+    const [, returnPath] = readLoginState(request);
+    return new Response(null,{status:303,headers:{Location:studioReturnPath(returnPath)+"?signin=failed","Cache-Control":"no-store","Referrer-Policy":"no-referrer","Set-Cookie":cookie(request,stateName,"",0,"/api/auth/google/callback")}});
   }
 }

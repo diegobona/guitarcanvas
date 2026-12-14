@@ -5,6 +5,7 @@ import { designStyles, type DesignStyle } from "../ai/contracts";
 import { designPackImageCount, designPackOffer } from "../ai/offer";
 import { generateArtwork } from "../ai/provider";
 import { buildArtworkPrompt } from "../ai/prompts";
+import { studioReturnPath } from "../seo/pages";
 import type { PaidAccount, PaidDesign, PaymentStatus } from "./contracts";
 
 export type PaymentEnv = Omit<AiEnv, "AI_ENABLED" | "AI_DAILY_IMAGE_LIMIT"> & {
@@ -119,11 +120,11 @@ async function checkout(request: Request, env: PaymentEnv) {
   if (order.status === "paid") return json({ paid: true });
   if (["expired", "failed"].includes(order.status)) throw new HttpError(409, "CHECKOUT_EXPIRED", "This checkout expired. Start a new purchase.");
   if (order.checkout_url) return json({ url: order.checkout_url });
-  const base = new URL(request.url).origin;
+  const returnUrl = new URL(request.url).origin + studioReturnPath(input.returnPath);
   const session = await client.checkout.sessions.create({
     mode: "payment", line_items: [{ price: order.price_id, quantity: 1 }], client_reference_id: order.id,
     metadata: { order_id: order.id, app: "guitarcanvas", scope: paymentScope(env), credits: String(designPackImageCount) },
-    success_url: `${base}/?checkout=success&session_id={CHECKOUT_SESSION_ID}`, cancel_url: `${base}/?checkout=cancelled`,
+    success_url: `${returnUrl}?checkout=success&session_id={CHECKOUT_SESSION_ID}`, cancel_url: `${returnUrl}?checkout=cancelled`,
     adaptive_pricing: { enabled: false },
     integration_identifier: "guitarcanvas-hosted-cmqzbwte",
     custom_text: { submit: { message: "6 AI images, generated one at a time. Digital files only. Your purchase is saved to your GuitarCanvas account." } },
