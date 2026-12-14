@@ -93,14 +93,20 @@ export function EditorCanvas({
   const stringDragRef = useRef<StringDragState | null>(null);
   const [stageSize, setStageSize] = useState({ width: 900, height: 900 });
   const [interacting, setInteracting] = useState(false);
-  const [viewZoom, setViewZoom] = useState(1);
-  const [viewPan, setViewPan] = useState<Point>({ x: 0, y: 0 });
+  const [viewState, setViewState] = useState<{
+    photoUrl: string | undefined;
+    zoom: number;
+    pan: Point;
+  }>({
+    photoUrl: photo?.dataUrl,
+    zoom: 1,
+    pan: { x: 0, y: 0 },
+  });
   const [cropping, setCropping] = useState(false);
 
-  useEffect(() => {
-    setViewZoom(1);
-    setViewPan({ x: 0, y: 0 });
-  }, [photo?.dataUrl]);
+  const viewZoom = viewState.photoUrl === photo?.dataUrl ? viewState.zoom : 1;
+  const viewPan =
+    viewState.photoUrl === photo?.dataUrl ? viewState.pan : { x: 0, y: 0 };
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -284,8 +290,18 @@ export function EditorCanvas({
 
   function updateZoom(nextZoom: number) {
     const clampedZoom = Math.round(clamp(nextZoom, 1, 3) * 100) / 100;
-    setViewZoom(clampedZoom);
-    setViewPan((previous) => (clampedZoom <= 1 ? { x: 0, y: 0 } : clampPan(previous, clampedZoom)));
+    setViewState((previous) => {
+      const currentPan =
+        previous.photoUrl === photo?.dataUrl ? previous.pan : { x: 0, y: 0 };
+      return {
+        photoUrl: photo?.dataUrl,
+        zoom: clampedZoom,
+        pan:
+          clampedZoom <= 1
+            ? { x: 0, y: 0 }
+            : clampPan(currentPan, clampedZoom),
+      };
+    });
   }
 
   function handleStagePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
@@ -305,10 +321,17 @@ export function EditorCanvas({
   function handleStagePointerMove(event: ReactPointerEvent<HTMLDivElement>) {
     const pan = panRef.current;
     if (pan && pan.pointerId === event.pointerId) {
-      setViewPan(clampPan({
-        x: pan.startPan.x + (event.clientX - pan.startClientX),
-        y: pan.startPan.y + (event.clientY - pan.startClientY),
-      }, viewZoom));
+      setViewState({
+        photoUrl: photo?.dataUrl,
+        zoom: viewZoom,
+        pan: clampPan(
+          {
+            x: pan.startPan.x + (event.clientX - pan.startClientX),
+            y: pan.startPan.y + (event.clientY - pan.startClientY),
+          },
+          viewZoom,
+        ),
+      });
       return;
     }
     handleStringPointerMove(event);
@@ -371,8 +394,11 @@ export function EditorCanvas({
           scale: Math.round(nextScale * 100) / 100,
         });
       }
-      setViewZoom(1);
-      setViewPan({ x: 0, y: 0 });
+      setViewState({
+        photoUrl: nextPhoto.dataUrl,
+        zoom: 1,
+        pan: { x: 0, y: 0 },
+      });
       onPhotoChange(nextPhoto);
     } finally {
       setCropping(false);

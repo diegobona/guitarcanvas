@@ -1,0 +1,36 @@
+.viewport {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  user-select: none;
+}
+
+.draggable {
+  cursor: grab;
+}
+
+.dragging {
+  cursor: grabbing;
+}
+
+.basePhoto,
+.artworkCanvas,
+.foregroundLayer {
+  position: absolute;
+  display: block;
+  max-width: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.basePhoto {
+  pointer-events: none;
+}
+
+.artworkCanvas {
+  pointer-events: none;
+}
+
+.foregroundLayer {
+  pointer-events: none;
+}

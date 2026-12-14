@@ -68,7 +68,7 @@ select:focus {
 }
 
 select option {
-  background: #fffaf6;
+  background: #141215;
   color: var(--ink);
 }
 

@@ -1103,22 +1103,20 @@ describe("upload panel hydration guard", () => {
 });
 
 describe("visualizer copy", () => {
-  it("uses a lighter guitar-themed visual palette instead of a black workspace", () => {
+  it("uses the warm dark studio palette across the workspace", () => {
     const stylesheet = readFileSync("app/globals.css", "utf8");
 
-    assert.match(stylesheet, /--bg:\s*#f7f7ef/);
-    assert.match(stylesheet, /--panel:\s*#fdfdf8/);
-    assert.doesNotMatch(stylesheet, /--bg:\s*#101114/);
-    assert.match(stylesheet, /body\s*\{[\s\S]*background:\s*var\(--bg\)/);
+    assert.match(stylesheet, /--bg:\s*#0a090b/);
+    assert.match(stylesheet, /--panel:\s*#141215/);
+    assert.match(stylesheet, /body\s*\{[\s\S]*background-color:\s*var\(--bg\)/);
   });
 
-  it("keeps select controls readable on the light theme", () => {
+  it("keeps select controls readable on the dark studio theme", () => {
     const stylesheet = readFileSync("app/globals.css", "utf8");
 
-    assert.match(stylesheet, /select\s*\{[\s\S]*background:\s*#fffaf6/);
+    assert.match(stylesheet, /select\s*\{[\s\S]*background:\s*#100e11/);
     assert.match(stylesheet, /select\s*\{[\s\S]*color:\s*var\(--ink\)/);
-    assert.match(stylesheet, /select\s*\{[\s\S]*option\s*\{[\s\S]*background:\s*#fffaf6/);
-    assert.doesNotMatch(stylesheet, /select\s*\{[\s\S]*background:\s*#101217/);
+    assert.match(stylesheet, /select option\s*\{[\s\S]*background:\s*#141215/);
   });
 
   it("keeps helper copy concise and labels optional AI patterns clearly", () => {

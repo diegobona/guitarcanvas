@@ -9,6 +9,7 @@ import { MakerGuide } from "./MakerGuide";
 import { PaidDesignControls } from "./PaidDesignControls";
 import type { PaidDesign } from "@/lib/payments/contracts";
 import { LocalGenerationButton } from "./LocalGenerationButton";
+import { SampleGuitarStage } from "./SampleGuitarStage";
 import { StudioPicker } from "./StudioPicker";
 import { EditorCanvas } from "@/components/pickguard/EditorCanvas";
 import { defaultArtworkPlacement, designStyles, type AiSession, type ArtworkPlacement, type DesignStyle, type PickupLayout } from "@/lib/ai/contracts";
@@ -18,7 +19,14 @@ import { downloadDesignPack, downloadDesignReferencePdf, getMockupDataUrl } from
 import { designPackGenerationSummary, designPackPrice } from "@/lib/ai/offer";
 import { getInitialStickerTransform, type RenderedStickerTransform, type StickerTransform, type UploadedPhoto } from "@/lib/pickguard/geometry";
 import { aiPickguardShapes, getAiPickguardShape, getAiPickupLayout, normalizeAiPickupLayout, type AiPreviewShape as PreviewShape } from "@/lib/ai/pickguardOptions";
-import { getDefaultSampleGuitarId, getSampleGuitar, sampleGuitars } from "@/lib/ai/sampleGuitars";
+import {
+  createInitialSamplePlacements,
+  findCalibratedSampleForShape,
+  findExactSampleGuitar,
+  getSampleGuitar,
+  sampleGuitars,
+  type SampleGuitarId,
+} from "@/lib/ai/sampleGuitars";
 import { getTemplateById } from "@/lib/pickguard/templates";
 import styles from "./ai-studio.module.css";
 
@@ -74,9 +82,10 @@ export function AiDesignStudio() {
   const [previewAttempt, setPreviewAttempt] = useState(0);
   const [previewMode, setPreviewMode] = useState<"guard" | "guitar">("guard");
   const [backdropId, setBackdropId] = useState<BodyBackdropId>("studio");
-  const [sampleGuitarId, setSampleGuitarId] = useState<string | null>(null);
+  const [sampleGuitarId, setSampleGuitarId] = useState<SampleGuitarId>("strat-sunburst");
+  const [samplePlacements, setSamplePlacements] = useState<Record<SampleGuitarId, ArtworkPlacement>>(createInitialSamplePlacements);
+  const [sampleUploadInvite, setSampleUploadInvite] = useState(false);
   const [useUploadedPhoto, setUseUploadedPhoto] = useState(false);
-  const [sampleTransform, setSampleTransform] = useState<StickerTransform>(() => getSampleGuitar("strat-sunburst").defaultTransform);
   const [renderedTransform, setRenderedTransform] = useState<RenderedStickerTransform | null>(null);
   const [uploading, setUploading] = useState<"reference" | "guitar" | null>(null);
   const [exportKind, setExportKind] = useState<"zip" | "pdf" | "png" | null>(null);
@@ -160,7 +169,8 @@ export function AiDesignStudio() {
   const selected = session?.designs.find(design => design.id === draft.selectedId && design.status === "complete") ?? session?.designs.find(design => design.status === "complete");
   const selectedShape = getAiPickguardShape(draft.shape);
   const previewUrl = localArtwork?.previewUrl ?? localArtwork?.url ?? (historyOpen ? selected?.previewUrl ?? selected?.imageUrl : sampleDemoArtworkUrl);
-  const guardPurpose = previewMode === "guitar" ? "mockup" : "preview";
+  const showingUploadedPhoto = Boolean(useUploadedPhoto && draft.photo);
+  const guardPurpose = previewMode === "guitar" && showingUploadedPhoto ? "mockup" : "preview";
   const guardKey = JSON.stringify([previewUrl, draft.shape, draft.layout, draft.placement, guardPurpose, draft.leftHanded]);
   const activeBackdrop = bodyBackdrops.find(item => item.id === backdropId) ?? bodyBackdrops[0];
   const guardReady = Boolean(guard && guardReadyKey === guardKey);
@@ -224,7 +234,7 @@ export function AiDesignStudio() {
     try {
       const image = await prepareUpload(file, kind === "reference" ? 1600 : 2400);
       if (kind === "reference") patch({ reference: image });
-      else { patch({ photo: image, transform: getInitialStickerTransform(image) }); setRenderedTransform(null); setUseUploadedPhoto(true); setPreviewMode("guitar"); }
+      else { patch({ photo: image, transform: getInitialStickerTransform(image) }); setRenderedTransform(null); setUseUploadedPhoto(true); setSampleUploadInvite(false); setPreviewMode("guitar"); }
     } catch (failure) { setError(errorText(failure)); }
     finally { setUploading(null); }
   }
@@ -264,22 +274,94 @@ export function AiDesignStudio() {
 
   const moveGuard = useCallback((transform: StickerTransform) => patch({ transform }), [patch]);
   const setStage = useCallback(() => {}, []);
-  const chooseShape = (shape: PreviewShape) => {
-    patch({ shape, layout: normalizeAiPickupLayout(shape, draft.layout) });
-    if (!useUploadedPhoto) {
-      setSampleGuitarId(null);
-      setSampleTransform(getSampleGuitar(getDefaultSampleGuitarId(shape)).defaultTransform);
+
+  const syncPreviewForConfig = (nextShape: PreviewShape, nextLayout: PickupLayout, nextLeftHanded: boolean) => {
+    const exact = findExactSampleGuitar(nextShape, nextLayout, nextLeftHanded);
+    if (exact) {
+      setSampleGuitarId(exact.id);
+      setSampleUploadInvite(false);
+      return;
     }
+    if (previewMode === "guitar") {
+      if (draft.photo) {
+        setUseUploadedPhoto(true);
+        setSampleUploadInvite(false);
+      } else {
+        setPreviewMode("guard");
+        setSampleUploadInvite(true);
+      }
+    }
+  };
+
+  const openRealGuitarView = () => {
+    if (!previewUrl) return;
+    if (draft.photo && useUploadedPhoto) {
+      setSampleUploadInvite(false);
+      setPreviewMode("guitar");
+      return;
+    }
+    const exact = findExactSampleGuitar(draft.shape, draft.layout, draft.leftHanded);
+    const calibrated = exact ?? findCalibratedSampleForShape(draft.shape, draft.leftHanded);
+    if (calibrated) {
+      setSampleGuitarId(calibrated.id);
+      setUseUploadedPhoto(false);
+      setSampleUploadInvite(false);
+      if (draft.shape !== calibrated.shape || draft.layout !== calibrated.layout || draft.leftHanded) {
+        patch({ shape: calibrated.shape, layout: calibrated.layout, leftHanded: false });
+      }
+      setPreviewMode("guitar");
+      return;
+    }
+    if (draft.photo) {
+      setUseUploadedPhoto(true);
+      setSampleUploadInvite(false);
+      setPreviewMode("guitar");
+      return;
+    }
+    setPreviewMode("guard");
+    setSampleUploadInvite(true);
+  };
+
+  const chooseShape = (shape: PreviewShape) => {
+    const nextLayout = normalizeAiPickupLayout(shape, draft.layout);
+    patch({ shape, layout: nextLayout });
+    syncPreviewForConfig(shape, nextLayout, draft.leftHanded);
     setRenderedTransform(null);
   };
-  const selectSampleGuitar = (id: string) => {
+
+  const chooseLayout = (layout: PickupLayout) => {
+    if (layout === draft.layout) return;
+    patch({ layout });
+    syncPreviewForConfig(draft.shape, layout, draft.leftHanded);
+    setRenderedTransform(null);
+  };
+
+  const chooseOrientation = (leftHanded: boolean) => {
+    if (leftHanded === draft.leftHanded) return;
+    patch({ leftHanded });
+    syncPreviewForConfig(draft.shape, draft.layout, leftHanded);
+    setRenderedTransform(null);
+  };
+
+  const selectSampleGuitar = (id: SampleGuitarId) => {
     const next = getSampleGuitar(id);
     setSampleGuitarId(next.id);
     setUseUploadedPhoto(false);
-    setSampleTransform(next.defaultTransform);
-    patch({ shape: next.shape, layout: next.layout });
+    setSampleUploadInvite(false);
+    patch({ shape: next.shape, layout: next.layout, leftHanded: false });
+    setPreviewMode("guitar");
     setRenderedTransform(null);
   };
+
+  const updateSamplePlacement = useCallback((id: SampleGuitarId, next: ArtworkPlacement) => {
+    setSamplePlacements(prev => ({ ...prev, [id]: next }));
+  }, []);
+
+  const resetSamplePlacement = useCallback((id: SampleGuitarId) => {
+    const sample = getSampleGuitar(id);
+    setSamplePlacements(prev => ({ ...prev, [id]: { ...sample.defaultPlacement } }));
+  }, []);
+
   const refreshDesigns = () => {
     setChecking(true);
     setError(null);
@@ -290,17 +372,16 @@ export function AiDesignStudio() {
   const localPreview = Boolean(localArtwork);
   const localLanguage = Boolean(localArtwork && !localArtwork.paid);
   const pickupLabel = getAiPickupLayout(draft.shape, draft.layout).label;
-  const previewLoading = generating || Boolean(previewUrl && !guardReady && !guardError);
+  const orientationPrefix = draft.leftHanded ? (localLanguage ? "左手 · " : "Left-handed · ") : "";
+  const previewLoading = generating || Boolean(previewUrl && !guardReady && !guardError && (previewMode === "guard" || showingUploadedPhoto));
   const previewNotice = previewLoading && (
     <span className={styles.loading} role="status"><LoaderCircle className={styles.spin} size={18} aria-hidden />
       {paidGenerating ? "Generating your design…" : localGenerating ? "正在生成图案…" : localLanguage ? "正在更新护板预览…" : "Updating preview…"}
     </span>
   );
-  const activeSample = getSampleGuitar(sampleGuitarId ?? getDefaultSampleGuitarId(draft.shape));
-  const showingUploadedPhoto = Boolean(useUploadedPhoto && draft.photo);
-  const stagePhoto = showingUploadedPhoto && draft.photo ? draft.photo : activeSample.photo;
-  const stageTransform = showingUploadedPhoto ? draft.transform : sampleTransform;
-  const handleStageTransform = showingUploadedPhoto ? moveGuard : setSampleTransform;
+  const exactSample = findExactSampleGuitar(draft.shape, draft.layout, draft.leftHanded);
+  const activeSample = exactSample ?? getSampleGuitar(sampleGuitarId);
+  const activeSamplePlacement = samplePlacements[activeSample.id] ?? activeSample.defaultPlacement;
 
   const artworkPreview = (
     <div className={styles.preview} aria-busy={previewLoading}>
@@ -308,24 +389,44 @@ export function AiDesignStudio() {
         onChange={event => { void upload(event.target.files?.[0], "guitar"); event.currentTarget.value = ""; }} />
       <div className={styles.previewToolbar}>
         <div className={styles.viewTabs} aria-label="Preview view">
-          <button type="button" aria-pressed={previewMode === "guard"} onClick={() => setPreviewMode("guard")}>{localLanguage ? "护板" : "Pickguard"}</button>
-          <button type="button" disabled={!previewUrl} aria-pressed={previewMode === "guitar"} onClick={() => setPreviewMode("guitar")}>{localLanguage ? "放到真吉他上" : "On a real guitar"}</button>
+          <button type="button" aria-pressed={previewMode === "guard"} onClick={() => { setPreviewMode("guard"); setSampleUploadInvite(false); }}>{localLanguage ? "护板" : "Pickguard"}</button>
+          <button type="button" disabled={!previewUrl} aria-pressed={previewMode === "guitar"} onClick={openRealGuitarView}>{localLanguage ? "放到真吉他上" : "On a real guitar"}</button>
         </div>
-        {previewMode === "guitar" && (
-          <button
-            className={styles.changePhoto}
-            type="button"
-            disabled={Boolean(uploading)}
-            title={localLanguage ? "请让手机与琴身平行、从正上方拍摄（避免斜拍）" : "Shoot straight on, parallel to the guitar body (no angled shots)"}
-            onClick={() => guitarInput.current?.click()}
-          >
-            <ImagePlus size={16} aria-hidden />
-            {localLanguage
-              ? (draft.photo ? "更换吉他照片" : "上传我的吉他照片")
-              : uploading ? "Preparing…" : draft.photo ? "Change guitar photo" : "Upload my guitar photo"}
-          </button>
-        )}
+        <button
+          className={styles.changePhoto}
+          type="button"
+          disabled={Boolean(uploading)}
+          title={localLanguage ? "请让手机与琴身平行、从正上方拍摄（避免斜拍）" : "Shoot straight on, parallel to the guitar body (no angled shots)"}
+          onClick={() => guitarInput.current?.click()}
+        >
+          <ImagePlus size={16} aria-hidden />
+          {localLanguage
+            ? (draft.photo ? "更换吉他照片" : "上传我的吉他照片")
+            : uploading === "guitar" ? "Preparing…" : draft.photo ? "Change guitar photo" : "Upload my guitar photo"}
+        </button>
       </div>
+      {previewMode === "guard" && sampleUploadInvite && (
+        <div className={styles.uploadInvite} role="status">
+          <p>
+            {localLanguage ? (
+              <>暂无与 <strong>{orientationPrefix}{selectedShape.label}（{pickupLabel}）</strong> 匹配的校准样琴。请上传你自己的吉他照片查看上琴效果，或切换到已校准样琴：</>
+            ) : (
+              <>No calibrated sample guitar matches <strong>{orientationPrefix}{selectedShape.label} ({pickupLabel})</strong> yet — upload your own guitar photo to preview it on your instrument:</>
+            )}
+          </p>
+          <div className={styles.uploadInviteActions}>
+            <button type="button" className={styles.inviteUploadBtn} disabled={Boolean(uploading)} onClick={() => guitarInput.current?.click()}>
+              <ImagePlus size={15} aria-hidden />
+              {localLanguage ? "上传我的吉他照片" : "Upload my guitar photo"}
+            </button>
+            {sampleGuitars.map(guitar => (
+              <button key={guitar.id} type="button" className={styles.inviteSampleLink} onClick={() => selectSampleGuitar(guitar.id)}>
+                {localLanguage ? `试看 ${guitar.label}` : `Try ${guitar.label}`}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {previewMode === "guard" ? <>
         <div
           className={styles.guardStage}
@@ -353,9 +454,14 @@ export function AiDesignStudio() {
           </div>
           <span className={styles.backdropName}>{activeBackdrop.label}</span>
         </div>
+        <p className={styles.previewFooter}>
+          {localLanguage
+            ? "仅供视觉参考：实际护板外轮廓、螺丝孔位及制作尺寸由护板制作者根据原护板核实。"
+            : "Visual reference only — final pickguard dimensions, cut paths, and screw holes are verified by your pickguard maker."}
+        </p>
       </> : <>
-        <div className={styles.sampleGuitarBar} role="group" aria-label={localLanguage ? "选择示例吉他" : "Sample guitars"}>
-          <span>{localLanguage ? "示例吉他" : "Try on a guitar"}</span>
+        <div className={styles.sampleGuitarBar} role="group" aria-label={localLanguage ? "选择示例吉他" : "Calibrated sample guitars"}>
+          <span>{localLanguage ? "校准样琴" : "Calibrated guitars"}</span>
           {sampleGuitars.map(guitar => (
             <button
               key={guitar.id}
@@ -380,15 +486,26 @@ export function AiDesignStudio() {
             </button>
           )}
         </div>
-        <EditorCanvas photo={stagePhoto} pickguardPhoto={guardReady ? guard : null} template={unusedPatternTemplate} design={null}
-          transform={stageTransform} stickerTransform={stageTransform} stringOverlay={null}
-          onTransformChange={handleStageTransform} onStickerTransformChange={handleStageTransform} onStringOverlayChange={noChange}
-          onPreviewStageChange={setStage} onRenderedStickerTransformChange={showingUploadedPhoto ? setRenderedTransform : setStage}
-          onPhotoChange={showingUploadedPhoto ? (photo => { patch({ photo }); setRenderedTransform(null); }) : undefined} />
+        {showingUploadedPhoto && draft.photo ? (
+          <EditorCanvas photo={draft.photo} pickguardPhoto={guardReady ? guard : null} template={unusedPatternTemplate} design={null}
+            transform={draft.transform} stickerTransform={draft.transform} stringOverlay={null}
+            onTransformChange={moveGuard} onStickerTransformChange={moveGuard} onStringOverlayChange={noChange}
+            onPreviewStageChange={setStage} onRenderedStickerTransformChange={setRenderedTransform}
+            onPhotoChange={photo => { patch({ photo }); setRenderedTransform(null); }} />
+        ) : (
+          <SampleGuitarStage
+            guitar={activeSample}
+            artworkUrl={previewUrl ?? null}
+            placement={activeSamplePlacement}
+            localLanguage={localLanguage}
+            onPlacementChange={next => updateSamplePlacement(activeSample.id, next)}
+            onReset={() => resetSamplePlacement(activeSample.id)}
+          />
+        )}
         <p className={styles.previewFooter}>
           {showingUploadedPhoto
-            ? (localLanguage ? "拖动护板可移动，拖动四角圆点可缩放；对齐时会自动半透明。拍摄建议：手机与琴身平行、正上方拍摄，避免斜拍。" : "Drag the guard to move or pull any corner to resize — it turns translucent while aligning. Photo tip: shoot straight on, parallel to the guitar (no angled shots). Your photo stays in this browser.")
-            : (localLanguage ? "可一键切换示例吉他，或点右上角上传你的吉他照片（请从正上方平行拍摄，避免斜拍）。" : "Previewing on a sample guitar — drag to fine-tune, or upload your own guitar photo above (shoot straight on, parallel to the body — no angled shots).")}
+            ? (localLanguage ? "拖动护板可移动，拖动四角圆点可缩放；对齐时会自动半透明。拍摄建议：手机与琴身平行、正上方拍摄。仅供视觉参考，制作尺寸由制作者核实。" : "Drag the guard to move or pull any corner to resize — it turns translucent while aligning. Shoot straight on, parallel to the body. Visual reference only; your maker verifies final dimensions.")
+            : (localLanguage ? "拖动画面、调节缩放或角度可微调图案在护板内的位置（每把样琴独立保存）。仅供视觉参考，实际制作尺寸与孔位由护板制作者核实。" : "Drag on the guitar, scale, or rotate to fine-tune artwork placement (saved per sample guitar). Visual reference only — your pickguard maker verifies final dimensions and holes.")}
         </p>
         {previewNotice}
       </>}
@@ -434,19 +551,14 @@ export function AiDesignStudio() {
               options={selectedShape.layouts}
               value={draft.layout}
               disabled={Boolean(uploading)}
-              onChange={layout => {
-                if (layout !== draft.layout) {
-                  patch({ layout });
-                  setRenderedTransform(null);
-                }
-              }}
+              onChange={chooseLayout}
               renderIcon={layout => <ShapeSilhouette shape={draft.shape} layout={layout} highlightOpenings leftHanded={draft.leftHanded} />}
             />
             <div className={styles.orientationRow}>
               <span>Orientation</span>
               <div className={styles.orientationToggle} role="group" aria-label="Guitar orientation">
-                <button type="button" aria-pressed={!draft.leftHanded} onClick={() => patch({ leftHanded: false })}>Right-handed</button>
-                <button type="button" aria-pressed={draft.leftHanded} onClick={() => patch({ leftHanded: true })}>Left-handed</button>
+                <button type="button" aria-pressed={!draft.leftHanded} onClick={() => chooseOrientation(false)}>Right-handed</button>
+                <button type="button" aria-pressed={draft.leftHanded} onClick={() => chooseOrientation(true)}>Left-handed</button>
               </div>
             </div>
             <div className={styles.reference}>
@@ -482,12 +594,12 @@ export function AiDesignStudio() {
                   </button>
                 </li>
                 <li>
-                  <button type="button" className={styles.stepCard} data-active={previewMode === "guitar" ? "true" : undefined} onClick={() => setPreviewMode("guitar")}>
+                  <button type="button" className={styles.stepCard} data-active={previewMode === "guitar" ? "true" : undefined} onClick={openRealGuitarView}>
                     <span className={styles.stepThumb}><img src="/images/sample-guitars/strat-sunburst.jpg" alt="" /></span>
                     <span>
                       <small>Step 2</small>
                       <strong>Try on a real guitar</strong>
-                      <em>6 studio guitars or your own photo</em>
+                      <em>Calibrated Strat &amp; Tele or your photo</em>
                     </span>
                   </button>
                 </li>
@@ -504,7 +616,7 @@ export function AiDesignStudio() {
               </ol>
               <header className={styles.resultHeader}>
                 <h2 id="demo-preview-heading">Live interactive preview</h2>
-                <p>Sample artwork (<em>Afterglow</em>) &middot; {selectedShape.label} &middot; {pickupLabel}</p>
+                <p>Sample artwork (<em>Afterglow</em>) &middot; {orientationPrefix}{selectedShape.label} &middot; {pickupLabel}</p>
               </header>
               {artworkPreview}
             </section>
@@ -512,7 +624,7 @@ export function AiDesignStudio() {
           {localPreview && <section className={styles.generatedResult} ref={localResult} tabIndex={-1} aria-labelledby="local-pickguard-heading">
             <header className={styles.resultHeader}>
               <h2 id="local-pickguard-heading">{localArtwork?.paid ? "Your pickguard design" : "护板预览"}</h2>
-              <p>{selectedShape.label} · {pickupLabel}</p>
+              <p>{orientationPrefix}{selectedShape.label} · {pickupLabel}</p>
             </header>
             {artworkPreview}
             {localArtwork && <div aria-busy={exporting}>
@@ -601,6 +713,7 @@ export function AiDesignStudio() {
       <InspirationGallery disabled={generating || exporting || Boolean(uploading)} onChoose={example => {
         const shape = getAiPickguardShape(example.shape);
         patch({ shape: shape.id, layout: shape.defaultLayout, prompt: example.prompt, style: example.style });
+        syncPreviewForConfig(shape.id, shape.defaultLayout, draft.leftHanded);
         setRenderedTransform(null);
         document.getElementById("brief-title")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
         document.getElementById("design-prompt")?.focus({ preventScroll: true });
