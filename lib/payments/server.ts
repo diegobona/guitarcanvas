@@ -8,8 +8,8 @@ import { buildArtworkPrompt } from "../ai/prompts";
 import { studioReturnPath } from "../seo/pages";
 import type { PaidAccount, PaidDesign, PaymentStatus } from "./contracts";
 
-export type PaymentEnv = Omit<AiEnv, "AI_ENABLED" | "AI_DAILY_IMAGE_LIMIT"> & {
-  AI_ENABLED?: string; AI_DAILY_IMAGE_LIMIT?: string;
+export type PaymentEnv = Omit<AiEnv, "AI_ENABLED"> & {
+  AI_ENABLED?: string;
   PAYMENTS_ENABLED?: string; STRIPE_SECRET_KEY?: string; STRIPE_PRICE_ID?: string;
   STRIPE_WEBHOOK_SECRET?: string; STRIPE_EXPECT_LIVE?: string; STRIPE_ACCOUNT_ID?: string;
   LOCAL_PAYMENT_POLLING?: string;
@@ -56,7 +56,7 @@ async function requireGuest(request: Request, env: PaymentEnv) {
 }
 function enabled(env: PaymentEnv, request: Request) {
   const localPolling = env.LOCAL_PAYMENT_POLLING === "true" && new URL(request.url).hostname === "127.0.0.1";
-  return env.PAYMENTS_ENABLED === "true" && env.AI_ENABLED === "true" && Number(env.AI_DAILY_IMAGE_LIMIT) > 0
+  return env.PAYMENTS_ENABLED === "true" && env.AI_ENABLED === "true"
     && /^[sr]k_(live|test)_/.test(env.STRIPE_SECRET_KEY ?? "") && /^[sr]k_live_/.test(env.STRIPE_SECRET_KEY ?? "") === (env.STRIPE_EXPECT_LIVE === "true")
     && Boolean(env.AI_DB && env.AI_IMAGES && env.OPENAI_API_KEY && env.STRIPE_PRICE_ID && (env.STRIPE_WEBHOOK_SECRET || localPolling) && env.STRIPE_ACCOUNT_ID);
 }
@@ -321,11 +321,6 @@ async function generate(request: Request, env: PaymentEnv) {
   } catch { throw new HttpError(409, "BUSY", "Another image is generating. Wait for it to finish."); }
   if (!reserved) throw new HttpError(402, "NO_CREDITS", "You have no generations remaining. Purchase another design pack to continue.");
   try {
-    const limit = Math.max(0, Math.min(1000, Number(env.AI_DAILY_IMAGE_LIMIT) || 0));
-    const budget = await env.AI_DB.prepare(`INSERT INTO paid_daily_attempts(day,attempts) SELECT ?,1 WHERE ?>0
-      ON CONFLICT(day) DO UPDATE SET attempts=attempts+1 WHERE attempts<? RETURNING attempts`)
-      .bind(new Date(now).toISOString().slice(0, 10), limit, limit).first();
-    if (!budget) throw new HttpError(429, "CAPACITY", "Generation has reached today's capacity. Your image credit has been returned.");
     const completed = await env.AI_DB.prepare("SELECT COUNT(*) AS count FROM paid_generations WHERE guest_id=? AND status='complete'").bind(owner.id).first<{ count: number }>();
     const result = await generateArtwork({ apiKey: env.OPENAI_API_KEY, baseUrl: env.OPENAI_BASE_URL,
       prompt: sourceId ? `Edit the supplied existing pickguard artwork. Preserve the recognizable design except for the requested changes. Requested changes: ${prompt}. Return flat artwork only, without a guitar, cutout shape, text labels or mockup.` : buildArtworkPrompt(prompt, style, (completed?.count ?? 0) % 3), reference });

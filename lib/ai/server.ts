@@ -194,16 +194,7 @@ export async function generate(request: Request, env: AiEnv, revision: boolean) 
       .bind(id, session.id, slot, sourceId, instruction, now, now).first<DesignRow>();
   } catch { throw new HttpError(409, "BUSY", "Another design is still generating. Wait for it to finish before starting the next one."); }
   if (!task) throw new HttpError(409, "BUSY", "This design is already being processed. Refresh the session to see its status.");
-  const limit = Math.max(0, Math.min(1000, Number(env.AI_DAILY_IMAGE_LIMIT) || 0));
-  const day = new Date(now).toISOString().slice(0, 10);
   try {
-    const budget = await env.AI_DB.prepare(`INSERT INTO ai_daily_usage (day,attempts) SELECT ?,1 WHERE ? > 0
-      ON CONFLICT(day) DO UPDATE SET attempts=attempts+1 WHERE attempts < ? RETURNING attempts`).bind(day, limit, limit).first();
-    if (!budget) {
-      await env.AI_DB.prepare("UPDATE ai_designs SET status='failed', attempts=attempts-1, error=?, updated_at=? WHERE id=? AND attempts=? AND status='pending'")
-        .bind("The free AI trial has reached today's capacity. Please try again tomorrow.", Date.now(), id, task.attempts).run();
-      throw new HttpError(429, "CAPACITY", "The free AI trial has reached today's capacity. Your existing designs remain available.");
-    }
     let reference: { mimeType: string; data: string } | undefined;
     if (referenceKey) {
       const object = await env.AI_IMAGES.get(referenceKey);

@@ -20,13 +20,13 @@ The old `/api/ai/session`, `/generate`, and `/revise` write routes remain closed
 
 ## Configuration
 
-Public sales require `PAYMENTS_ENABLED=true`, `AI_ENABLED=true`, a positive `AI_DAILY_IMAGE_LIMIT`, D1/R2, the image API key, `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`, `STRIPE_ACCOUNT_ID`, `STRIPE_EXPECT_LIVE`, and `STRIPE_WEBHOOK_SECRET`. Stripe secrets must never be public frontend variables. The old static checkout URL and manual business email do not authorize AI generation; the design-pack page directs customers to the designer's server-created checkout.
+Public sales require `PAYMENTS_ENABLED=true`, `AI_ENABLED=true`, D1/R2, the image API key, `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`, `STRIPE_ACCOUNT_ID`, `STRIPE_EXPECT_LIVE`, and `STRIPE_WEBHOOK_SECRET`. Stripe secrets must never be public frontend variables. The old static checkout URL and manual business email do not authorize AI generation; the design-pack page directs customers to the designer's server-created checkout.
 
 The existing `npm run stripe:setup` bootstraps Starter using `STRIPE_PRICE_ID`. Plus and Pro use the Stripe lookup keys `guitarcanvas_design_pack_usd_2990_v1` and `guitarcanvas_design_pack_usd_4990_v1`. Both prices require metadata `app=guitarcanvas` and `images=30` or `images=75`. Apply `0005_design_pack_tiers.sql` in a single D1 migration before deploying this code. It preserves order IDs and foreign keys and enforces all three allowed amount and credit pairs.
 
 `npm run dev:ai` runs the same payment handler under Miniflare, with persistent local D1/R2. Localhost verifies Checkout on return and reconciles pending orders against Stripe every 30 seconds, so a closed checkout tab does not lose fulfillment. This polling capability exists only in the loopback development runner, not in the public Pages route. It lets local live payment testing proceed without a public webhook or Stripe CLI permissions. The local runner can also receive signed events at `/api/payments/webhook` if a valid local forwarding secret is configured.
 
-Migration `0002_paid_designs.sql`, the live merchant/price/key and the signed event destination at `https://guitarcanvas.net/api/payments/webhook` are configured. The production destination is enabled. Production payment/AI flags are enabled with a 100-attempt daily cap; preview remains disabled. Local forwarding secrets cannot be reused for the deployed destination. The 2026-12-03 release was verified from the public homepage to a live $9.90 Checkout; a real Stripe expiry notification successfully updated its unpaid verification order. No payment was submitted by the agent.
+Migration `0002_paid_designs.sql`, the live merchant/price/key and the signed event destination at `https://guitarcanvas.net/api/payments/webhook` are configured. The production destination is enabled. Production enables payments and generation. Paid generations and refinements use the account’s unspent credits with no shared daily limit. Preview remains disabled. Local forwarding secrets cannot be reused for the deployed destination. The 2026-12-03 release was verified from the public homepage to a live $9.90 Checkout; a real Stripe expiry notification successfully updated its unpaid verification order. No payment was submitted by the agent.
 
 ## Development and deployment
 
@@ -57,7 +57,7 @@ Production configuration for the existing `guitarcanvas` Pages project:
 - Production branch: `main`; Next.js remains a static export in `out`.
 - Pages Functions are built from `functions/api/ai` and `functions/api/payments` alongside the static site.
 - `wrangler.jsonc` sets compatibility date `2026-12-02`, `nodejs_compat`, the `AI_DB` D1 database and private `AI_IMAGES` R2 bucket.
-- Public runtime settings: `AI_ENABLED=false`, `AI_DAILY_IMAGE_LIMIT=0`, `OPENAI_BASE_URL=https://api.tu-zi.com/v1`. These provide defense in depth in addition to the server's purchase gate. The API key and session secret remain server secrets described above.
+- Public runtime settings: `AI_ENABLED=true`, `PAYMENTS_ENABLED=true`, `OPENAI_BASE_URL=https://api.tu-zi.com/v1`. The server reserves one paid credit before each generation. The API key and session secret remain server secrets described above.
 - Preview deployments disable AI generation and payment collection and have no production D1/R2 bindings. Production accepts all three live packs.
 
 ### Fast image previews

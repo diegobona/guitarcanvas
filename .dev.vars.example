@@ -12,7 +12,6 @@ STRIPE_WEBHOOK_SECRET=
 STRIPE_EXPECT_LIVE=true
 PAYMENTS_ENABLED=false
 AI_ENABLED=false
-AI_DAILY_IMAGE_LIMIT=0
 
 # Google OAuth Web application; server-side only.
 GOOGLE_AUTH_ENABLED=true

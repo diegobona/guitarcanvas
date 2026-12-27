@@ -18,7 +18,7 @@ async function main() {
     price = await stripe.prices.create({ product: product.id, currency: "usd", unit_amount: designPackOffer.amountCents, lookup_key: lookupKey, metadata: { app: "guitarcanvas", images: String(designPackImageCount) } }, { idempotencyKey: lookupKey });
   }
   if (!price.livemode || !price.active || price.type !== "one_time" || price.unit_amount !== designPackOffer.amountCents || price.currency !== "usd") throw new Error("The existing price does not match the approved offer.");
-  const settings: Record<string, string> = { STRIPE_PRICE_ID: price.id, STRIPE_ACCOUNT_ID: account.id, STRIPE_EXPECT_LIVE: "true", PAYMENTS_ENABLED: "true", AI_ENABLED: "true", AI_DAILY_IMAGE_LIMIT: "100" };
+  const settings: Record<string, string> = { STRIPE_PRICE_ID: price.id, STRIPE_ACCOUNT_ID: account.id, STRIPE_EXPECT_LIVE: "true", PAYMENTS_ENABLED: "true", AI_ENABLED: "true" };
   for (const [name, value] of Object.entries(settings)) {
     const pattern = new RegExp(`^${name}=.*$`, "m");
     content = pattern.test(content) ? content.replace(pattern, `${name}=${value}`) : `${content.trimEnd()}\n${name}=${value}\n`;

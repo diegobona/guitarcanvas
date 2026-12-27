@@ -21,7 +21,7 @@ async function fixture(t: TestContext) {
   const pending = new Map<string, { nonce: string; challenge: string; sub: string; claims: Record<string, unknown> }>();
   let exchanges = 0;
   const mf = new Miniflare(convertV4MiniflareOptions({ modules: true, script, compatibilityDate: "2026-12-02", compatibilityFlags: ["nodejs_compat"], d1Databases: ["AI_DB"], r2Buckets: ["AI_IMAGES"],
-    bindings: { GOOGLE_AUTH_ENABLED: "true", GOOGLE_CLIENT_ID: clientId, GOOGLE_CLIENT_SECRET: "fixture-secret", STRIPE_EXPECT_LIVE: "true", PAYMENTS_ENABLED: "true", AI_ENABLED: "true", AI_DAILY_IMAGE_LIMIT: "100", STRIPE_SECRET_KEY: "sk_live_fixture", STRIPE_WEBHOOK_SECRET: "whsec_fixture", STRIPE_PRICE_ID: "price_fixture", STRIPE_ACCOUNT_ID: "acct_fixture", OPENAI_API_KEY: "fixture" },
+    bindings: { GOOGLE_AUTH_ENABLED: "true", GOOGLE_CLIENT_ID: clientId, GOOGLE_CLIENT_SECRET: "fixture-secret", STRIPE_EXPECT_LIVE: "true", PAYMENTS_ENABLED: "true", AI_ENABLED: "true", STRIPE_SECRET_KEY: "sk_live_fixture", STRIPE_WEBHOOK_SECRET: "whsec_fixture", STRIPE_PRICE_ID: "price_fixture", STRIPE_ACCOUNT_ID: "acct_fixture", OPENAI_API_KEY: "fixture" },
     outboundService: async request => {
       const url = new URL(request.url);
       if (url.href === "https://www.googleapis.com/oauth2/v3/certs") return MFResponse.json({ keys: [{ ...await exportJWK(pair.publicKey), kid: "fixture", alg: "RS256", use: "sig" }] });

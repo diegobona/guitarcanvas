@@ -37,7 +37,7 @@ async function fixture(context: TestContext, overrides: Record<string, string> =
   const mf = new Miniflare(convertV4MiniflareOptions({
     modules: true, script, compatibilityDate: "2026-12-02", compatibilityFlags: ["nodejs_compat"],
     d1Databases: ["AI_DB"], r2Buckets: ["AI_IMAGES"],
-    bindings: { PAYMENTS_ENABLED: "true", AI_ENABLED: "true", AI_DAILY_IMAGE_LIMIT: "100", OPENAI_API_KEY: "fixture-provider", OPENAI_BASE_URL: "https://api.tu-zi.com/v1", STRIPE_SECRET_KEY: "sk_live_fixture", STRIPE_PRICE_ID: "price_fixture", STRIPE_ACCOUNT_ID: "acct_fixture", STRIPE_EXPECT_LIVE: "true", STRIPE_WEBHOOK_SECRET: secret, LOCAL_PAYMENT_POLLING: "true", ...overrides },
+    bindings: { PAYMENTS_ENABLED: "true", AI_ENABLED: "true", OPENAI_API_KEY: "fixture-provider", OPENAI_BASE_URL: "https://api.tu-zi.com/v1", STRIPE_SECRET_KEY: "sk_live_fixture", STRIPE_PRICE_ID: "price_fixture", STRIPE_ACCOUNT_ID: "acct_fixture", STRIPE_EXPECT_LIVE: "true", STRIPE_WEBHOOK_SECRET: secret, LOCAL_PAYMENT_POLLING: "true", ...overrides },
     outboundService: async request => {
       const url = new URL(request.url);
       if (url.hostname === "api.stripe.com") {
@@ -419,11 +419,33 @@ describe("Guest Stripe checkout and paid generation ledger", () => {
     assert.equal((await f.state(cookie)).account?.remaining, 6);
   });
 
-  it("keeps credits when daily capacity is exhausted", async t => {
-    const f = await fixture(t, { AI_DAILY_IMAGE_LIMIT: "1" }); const cookie = await f.guest(); await f.paid(cookie);
+  it("allows paid generation and refinement past the old site-wide daily limit", async t => {
+    const f = await fixture(t, { AI_DAILY_IMAGE_LIMIT: "100" });
+    const day = new Date().toISOString().slice(0, 10);
+    await f.db.prepare("INSERT INTO paid_daily_attempts(day,attempts) VALUES(?,101)").bind(day).run();
+    const cookie = await f.guest();
+    await f.paid(cookie, "pro");
+    const first = await f.post("generate", input(), cookie);
+    assert.equal(first.status, 200);
+    const { design } = await first.json() as { design: PaidDesign };
+    assert.equal((await f.post("generate", { ...input(), sourceId: design.id }, cookie)).status, 200);
+    assert.equal((await f.state(cookie)).account?.remaining, 73);
+    const other = await f.guest();
+    assert.equal((await f.post("generate", input(), other)).status, 402);
+    await f.paid(other, "plus");
+    assert.equal((await f.post("generate", input(), other)).status, 200);
+    assert.equal((await f.state(other)).account?.remaining, 29);
+    assert.equal(f.provider.count, 3);
+    assert.equal(await f.db.prepare("SELECT SUM(attempts) FROM paid_daily_attempts").first("SUM(attempts)"), 101);
+  });
+
+  it("keeps sales and generation available without a configured daily budget", async t => {
+    const f = await fixture(t);
+    assert.equal((await f.state("")).enabled, true);
+    const cookie = await f.guest();
+    await f.paid(cookie);
     assert.equal((await f.post("generate", input(), cookie)).status, 200);
-    assert.equal((await f.post("generate", input(), cookie)).status, 429);
-    assert.equal((await f.state(cookie)).account?.remaining, 5); assert.equal(f.provider.count, 1);
+    assert.equal((await f.state(cookie)).account?.remaining, 5);
   });
 
   it("reconciles a real-payment return lost by the browser using canonical Stripe data", async t => {
