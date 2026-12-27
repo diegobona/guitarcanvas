@@ -419,6 +419,17 @@ describe("Guest Stripe checkout and paid generation ledger", () => {
     assert.equal((await f.state(cookie)).account?.remaining, 6);
   });
 
+  it("keeps unused credits available years after purchase across all three packs", async t => {
+    const f = await fixture(t);
+    const cookie = await f.guest();
+    for (const pack of ["starter", "plus", "pro"]) await f.paid(cookie, pack);
+    const old = Date.now() - 10 * 365 * 86_400_000;
+    await f.db.prepare("UPDATE paid_orders SET created_at=?,paid_at=?").bind(old, old).run();
+    assert.equal((await f.state(cookie)).account?.remaining, 111);
+    assert.equal((await f.post("generate", input(), cookie)).status, 200);
+    assert.equal((await f.state(cookie)).account?.remaining, 110);
+  });
+
   it("allows paid generation and refinement past the old site-wide daily limit", async t => {
     const f = await fixture(t, { AI_DAILY_IMAGE_LIMIT: "100" });
     const day = new Date().toISOString().slice(0, 10);

@@ -34,7 +34,7 @@ export default function DesignPackPage() {
               <li key={pack.id} className={pack.id === "pro" ? styles.bestValue : undefined}>
                 <div className={styles.tier}>
                   <strong>{pack.name} · {pack.images} images</strong>
-                  {savings > 0 && <span>Save {savings}%</span>}
+                  {savings > 0 && <span>Save {savings}% per image vs. Starter</span>}
                 </div>
                 <div className={styles.price}>
                   <strong>{formatUsd(pack.amountCents)}</strong>
@@ -44,7 +44,7 @@ export default function DesignPackPage() {
             );
           })}
         </ul>
-        <p className={styles.terms}>One-time prices in USD. Savings are per image compared with Starter.</p>
+        <p className={styles.terms}>One-time purchase · No subscription · Credits never expire</p>
       </header>
       <DesignPackSamples />
       <MakerGuide />
