@@ -27,6 +27,11 @@ export async function createLocalPayments() {
     const auth = await readFile("migrations/0004_google_auth.sql", "utf8");
     await database.batch(auth.split(";").map(s => s.trim()).filter(Boolean).map(s => database.prepare(s)));
   }
+  const orders = await database.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='paid_orders'").first<{ sql: string }>();
+  if (!orders?.sql.includes("paid_orders_pack")) {
+    const packs = await readFile("migrations/0005_design_pack_tiers.sql", "utf8");
+    await database.batch(packs.split(";").map(s => s.trim()).filter(Boolean).map(s => database.prepare(s)));
+  }
   let reconciling = false;
   const reconcile = async () => {
     if (reconciling) return;

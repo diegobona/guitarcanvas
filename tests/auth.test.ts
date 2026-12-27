@@ -15,7 +15,7 @@ before(async () => {
   pair = await generateKeyPair("RS256");
   const bundle = await build({ stdin: { contents: 'import {handleAuth} from "./lib/auth/server"; import {handlePayments} from "./lib/payments/server";export default {fetch(r,e){return new URL(r.url).pathname.startsWith("/api/auth/")?handleAuth(r,e):handlePayments(r,e)}}', resolveDir: process.cwd(), loader: "ts" }, bundle: true, write: false, format: "esm", platform: "browser", target: "es2022" });
   script = bundle.outputFiles[0].text;
-  migration = (await Promise.all(["0002_paid_designs", "0003_payment_refunds", "0004_google_auth"].map(name => readFile(`migrations/${name}.sql`, "utf8")))).join("\n");
+  migration = (await Promise.all(["0002_paid_designs", "0003_payment_refunds", "0004_google_auth", "0005_design_pack_tiers"].map(name => readFile(`migrations/${name}.sql`, "utf8")))).join("\n");
 });
 async function fixture(t: TestContext) {
   const pending = new Map<string, { nonce: string; challenge: string; sub: string; claims: Record<string, unknown> }>();

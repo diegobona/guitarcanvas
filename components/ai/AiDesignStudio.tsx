@@ -16,7 +16,6 @@ import { defaultArtworkPlacement, designStyles, type AiSession, type ArtworkPlac
 import { prepareUpload, readAiSession } from "@/lib/ai/client";
 import { getArtworkGuard } from "@/lib/ai/artwork";
 import { downloadDesignPack, downloadDesignReferencePdf, getMockupDataUrl } from "@/lib/ai/designPack";
-import { designPackGenerationSummary, designPackPrice } from "@/lib/ai/offer";
 import { getInitialStickerTransform, type RenderedStickerTransform, type StickerTransform, type UploadedPhoto } from "@/lib/pickguard/geometry";
 import { aiPickguardShapes, getAiPickguardShape, getAiPickupLayout, normalizeAiPickupLayout, type AiPreviewShape as PreviewShape } from "@/lib/ai/pickguardOptions";
 import {
@@ -102,7 +101,6 @@ export function AiDesignStudio({ family }: { family?: PickguardFamily }) {
   const exporting = exportKind !== null;
   const alive = useRef(false);
   const promptEdited = useRef(savedDrafts[draftScope] !== undefined);
-  const purchaseDialog = useRef<HTMLDialogElement>(null);
   const refInput = useRef<HTMLInputElement>(null);
   const guitarInput = useRef<HTMLInputElement>(null);
   const localResult = useRef<HTMLElement>(null);
@@ -235,15 +233,6 @@ export function AiDesignStudio({ family }: { family?: PickguardFamily }) {
     }, 120);
     return () => { current = false; controller.abort(); window.clearTimeout(timer); };
   }, [previewUrl, draft.shape, draft.layout, draft.placement, draft.leftHanded, guardPurpose, guardKey, previewAttempt]);
-
-  function requestGeneration() {
-    if (draft.prompt.trim().length < 10) {
-      setError("Describe your pattern in at least 10 characters, including colors or a motif.");
-      return;
-    }
-    setError(null);
-    purchaseDialog.current?.showModal();
-  }
 
   async function upload(file: File | undefined, kind: "reference" | "guitar") {
     if (!file) return;
@@ -588,7 +577,7 @@ export function AiDesignStudio({ family }: { family?: PickguardFamily }) {
           <div className={styles.promptActions}>
             <PaidDesignControls prompt={draft.prompt} style={draft.style} referenceDataUrl={draft.reference?.dataUrl}
               disabled={Boolean(uploading) || exporting || generating} onSelected={showPaidArtwork}
-              onBusyChange={setPaidGenerating} onUnavailable={requestGeneration} />
+              onBusyChange={setPaidGenerating} />
             {process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_GUITARCANVAS_LOCAL_AI === "1" ? (
               <LocalGenerationButton prompt={draft.prompt} style={draft.style}
                 referenceDataUrl={draft.reference?.dataUrl} disabled={Boolean(uploading) || exporting || paidGenerating}
@@ -714,20 +703,6 @@ export function AiDesignStudio({ family }: { family?: PickguardFamily }) {
           )}
         </div>
       </div>
-      <dialog ref={purchaseDialog} className={styles.purchaseDialog} aria-labelledby="purchase-title" onClick={event => { if (event.target === event.currentTarget) purchaseDialog.current?.close(); }}>
-        <div className={styles.purchaseContent}>
-          <button className={styles.purchaseClose} type="button" aria-label="Close purchase details" onClick={() => purchaseDialog.current?.close()}><X size={20} aria-hidden /></button>
-          <h2 id="purchase-title">AI design pack</h2>
-          <p className={styles.purchasePrice}><strong>{designPackPrice}</strong><span>USD &middot; one-time price</span></p>
-          <p>{designPackGenerationSummary} Your chosen design comes with the original artwork, a transparent PNG and a printable reference PDF.</p>
-          <a className={styles.offerSamples} href="#design-pack-samples" onClick={() => purchaseDialog.current?.close()}>
-            <span className={styles.offerCutout}><img src={`${samplePath}/pickguard.webp`} alt="" /></span>
-            <span className={styles.offerPages}><img src={`${samplePath}/pdf-2.webp`} alt="" /></span>
-            <strong>View sample files &darr;</strong>
-          </a>
-          <div className={styles.purchaseActions}><button className={styles.secondary} type="button" onClick={() => purchaseDialog.current?.close()}>Keep editing</button><button className={styles.primary} type="button" onClick={() => window.location.reload()}>Refresh page</button></div>
-        </div>
-      </dialog>
       <InspirationGallery guitarFamily={family} disabled={generating || exporting || Boolean(uploading)} onChoose={example => {
         const shape = getAiPickguardShape(example.shape);
         patch({ shape: shape.id, layout: shape.defaultLayout, prompt: example.prompt, style: example.style });

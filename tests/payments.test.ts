@@ -15,7 +15,8 @@ let migration: string;
 before(async () => {
   const bundle = await build({ stdin: { contents: 'import { handlePayments, reconcileLocalPayments } from "./lib/payments/server"; export default {async fetch(request,env){if(new URL(request.url).pathname==="/fixture-reconcile"){await reconcileLocalPayments(env);return new Response("ok");}return handlePayments(request,env)}}', resolveDir: process.cwd(), loader: "ts" }, bundle: true, write: false, format: "esm", platform: "browser", target: "es2022" });
   script = bundle.outputFiles[0].text;
-  migration = await readFile("migrations/0002_paid_designs.sql", "utf8") + "\n" + await readFile("migrations/0003_payment_refunds.sql", "utf8");
+  migration = (await Promise.all(["0002_paid_designs", "0003_payment_refunds", "0004_google_auth", "0005_design_pack_tiers"]
+    .map(name => readFile(`migrations/${name}.sql`, "utf8")))).join("\n");
 });
 const input = () => ({ requestId: randomUUID(), prompt: "Blue ocean waves", style: "custom" });
 
@@ -23,6 +24,14 @@ async function fixture(context: TestContext, overrides: Record<string, string> =
   const sessions = new Map<string, Stripe.Checkout.Session>();
   const refunds = new Map<string, Array<{amount: number; status: string}>>();
   const creates: URLSearchParams[] = [];
+  const prices = [
+    { id: "price_fixture", unit_amount: 990, images: 6 },
+    { id: "price_plus", unit_amount: 2990, images: 30 },
+    { id: "price_pro", unit_amount: 4990, images: 75 },
+  ].map(({ id, unit_amount, images }) => ({
+    id, unit_amount, lookup_key: `guitarcanvas_design_pack_usd_${unit_amount}_v1`,
+    active: true, type: "one_time", currency: "usd", livemode: true, metadata: { app: "guitarcanvas", images: String(images) },
+  }));
   const provider = { count: 0, fail: false, wait: undefined as Promise<void> | undefined, bodies: [] as unknown[] };
   const reply = (value: unknown, status = 200) => new MFResponse(JSON.stringify(value), { status, headers: { "Content-Type": "application/json" } });
   const mf = new Miniflare(convertV4MiniflareOptions({
@@ -35,12 +44,24 @@ async function fixture(context: TestContext, overrides: Record<string, string> =
         if (url.pathname === "/v1/refunds") return reply({data: refunds.get(url.searchParams.get("payment_intent")!) ?? [], has_more: false});
         if (url.pathname === "/v1/checkout/sessions" && request.method === "GET") return reply({data: [...sessions.values()].filter(s => s.payment_intent === url.searchParams.get("payment_intent")), has_more: false});
         if (url.pathname === "/v1/account") return reply({ id: "acct_fixture", charges_enabled: true });
-        if (url.pathname === "/v1/prices/price_fixture") return reply({ id: "price_fixture", active: true, type: "one_time", currency: "usd", unit_amount: 990, livemode: true });
+        if (url.pathname === "/v1/prices/price_fixture") return reply(prices[0]);
+        if (url.pathname === "/v1/prices") {
+          const key = url.searchParams.get("lookup_keys[0]") ?? url.searchParams.get("lookup_keys[]");
+          assert.ok(key);
+          return reply({ data: prices.filter(price => price.lookup_key === key), has_more: false });
+        }
         if (url.pathname === "/v1/checkout/sessions" && request.method === "POST") {
           const params = new URLSearchParams(await request.text()); creates.push(params);
           assert.match(request.headers.get("Idempotency-Key") ?? "", /^guitarcanvas-checkout-/);
           const id = `cs_live_${randomUUID().replaceAll("-", "")}`;
-          const session = { id, url: `https://checkout.stripe.com/c/pay/${id}`, mode: "payment", status: "open", payment_status: "unpaid", livemode: true, currency: "usd", amount_total: 990, client_reference_id: params.get("client_reference_id"), metadata: { app: params.get("metadata[app]"), scope: params.get("metadata[scope]"), order_id: params.get("metadata[order_id]") }, line_items: { data: [{ price: { id: params.get("line_items[0][price]") }, quantity: 1 }], has_more: false } } as unknown as Stripe.Checkout.Session;
+          const price = prices.find(p => p.id === params.get("line_items[0][price]"));
+          assert.ok(price);
+          const metadata = Object.fromEntries([...params.entries()].filter(([k]) => k.startsWith("metadata[")).map(([k, v]) => [k.slice(9, -1), v]));
+          const session = {
+            id, url: `https://checkout.stripe.com/c/pay/${id}`, mode: "payment", status: "open", payment_status: "unpaid",
+            livemode: true, currency: price.currency, amount_total: price.unit_amount, client_reference_id: params.get("client_reference_id"),
+            metadata, line_items: { data: [{ price: { id: price.id }, quantity: 1 }], has_more: false },
+          } as unknown as Stripe.Checkout.Session;
           session.payment_intent = `pi_${id}`;
           sessions.set(id, session); return reply(session);
         }
@@ -68,8 +89,8 @@ async function fixture(context: TestContext, overrides: Record<string, string> =
     assert.match(setCookie, /HttpOnly; SameSite=Lax; Path=\/api\/payments/); assert.match(setCookie, /Secure/);
     return setCookie.split(";")[0];
   }
-  async function checkout(cookie: string, requestId = randomUUID()) {
-    const response = await post("checkout", { requestId, amount: 1, credits: 900 }, cookie);
+  async function checkout(cookie: string, requestId = randomUUID(), packId?: string) {
+    const response = await post("checkout", { requestId, packId, amount: 1, credits: 900, priceId: "price_attacker" }, cookie);
     assert.equal(response.status, 200, JSON.stringify(await response.clone().json()));
     const { url } = await response.json() as { url: string };
     return sessions.get(url.split("/").at(-1)!)!;
@@ -79,12 +100,12 @@ async function fixture(context: TestContext, overrides: Record<string, string> =
     const signature = createHmac("sha256", options.signed ? secret : "wrong").update(`${options.timestamp}.${raw}`).digest("hex");
     return mf.dispatchFetch(origin + "/api/payments/webhook", { method: "POST", headers: { "Stripe-Signature": `t=${options.timestamp},v1=${signature}` }, body: raw });
   }
-  async function paid(cookie: string) {
-    const session = await checkout(cookie); session.payment_status = "paid"; session.status = "complete";
+  async function paid(cookie: string, packId?: string) {
+    const session = await checkout(cookie, randomUUID(), packId); session.payment_status = "paid"; session.status = "complete";
     const response = await post("confirm", { sessionId: session.id }, cookie); assert.equal(response.status, 200);
     return session;
   }
-  return { mf, db, bucket, provider, creates, sessions, refunds, post, get, state, guest, checkout, webhook, paid };
+  return { mf, db, bucket, provider, creates, prices, sessions, refunds, post, get, state, guest, checkout, webhook, paid };
 }
 
 describe("Guest Stripe checkout and paid generation ledger", () => {
@@ -162,7 +183,7 @@ describe("Guest Stripe checkout and paid generation ledger", () => {
     assert.equal(f.provider.count, 0);
   });
 
-  it("creates a fixed $9.90 one-time checkout and reuses retries of the same purchase", async t => {
+  it("defaults requests from old clients to the original $9.90 pack and reuses retries", async t => {
     const f = await fixture(t); const cookie = await f.guest(); const key = randomUUID();
     const first = await f.checkout(cookie, key); const second = await f.checkout(cookie, key);
     assert.equal(first.id, second.id); assert.equal(f.creates.length, 1);
@@ -173,6 +194,146 @@ describe("Guest Stripe checkout and paid generation ledger", () => {
     assert.equal((await f.post("confirm", { sessionId: first.id }, await f.guest())).status, 404);
     assert.equal((await f.post("confirm", { sessionId: first.id }, cookie)).status, 200);
     assert.equal((await f.state(cookie)).account?.total, 0);
+    delete first.metadata!.pack_id; // Already-open sessions from before the tier rollout.
+    first.payment_status = "paid";
+    assert.equal((await f.webhook(first)).status, 200);
+    assert.equal((await f.state(cookie)).account?.remaining, 6);
+  });
+
+  it("uses one server-verified price per pack and credits each order once across concurrent payment callbacks", async t => {
+    const f = await fixture(t);
+    const cookie = await f.guest();
+    let balance = 0;
+    for (const [packId, price, amount, images] of [
+      ["starter", "price_fixture", 990, 6], ["plus", "price_plus", 2990, 30], ["pro", "price_pro", 4990, 75],
+    ] as const) {
+      const key = randomUUID();
+      const session = await f.checkout(cookie, key, packId);
+      assert.equal((await f.checkout(cookie, key, packId)).id, session.id);
+      const params = f.creates.at(-1)!;
+      assert.equal(params.get("line_items[0][price]"), price);
+      assert.equal(params.get("line_items[0][quantity]"), "1");
+      assert.equal(params.get("mode"), "payment");
+      assert.equal(session.metadata?.credits, String(images));
+      assert.equal(session.metadata?.pack_id, packId);
+      assert.ok(params.get("custom_text[submit][message]")?.startsWith(`${images} AI images`));
+      const row = await f.db.prepare("SELECT price_id,amount,credits FROM paid_orders WHERE request_id=?").bind(key).first();
+      assert.deepEqual(row, { price_id: price, amount, credits: images });
+      assert.equal((await f.webhook(session)).status, 200);
+      assert.equal((await f.state(cookie)).account?.remaining, balance);
+      session.payment_status = "paid";
+      session.status = "complete";
+      const results = await Promise.all([f.webhook(session), f.webhook(session, "checkout.session.async_payment_succeeded"),
+        f.post("confirm", { sessionId: session.id }, cookie)]);
+      results.forEach(r => assert.equal(r.status, 200));
+      assert.deepEqual(await (await f.post("checkout", { requestId: key, packId }, cookie)).json(), { paid: true });
+      balance += images;
+      assert.equal((await f.state(cookie)).account?.remaining, balance);
+    }
+    assert.equal(f.creates.length, 3);
+  });
+
+  it("distinguishes an expired or failed payment from an asynchronous payment still processing", async t => {
+    const f = await fixture(t);
+    const cookie = await f.guest();
+    for (const [pack, event] of [["plus", "checkout.session.async_payment_failed"], ["pro", "checkout.session.expired"]]) {
+      const session = await f.checkout(cookie, randomUUID(), pack);
+      const confirm = async () => (await (await f.post("confirm", { sessionId: session.id }, cookie)).json()) as
+        { paid: boolean; failed: boolean; account: PaidAccount };
+      assert.equal((await confirm()).failed, false);
+      assert.equal((await f.webhook(session, event)).status, 200);
+      const stopped = await confirm();
+      assert.equal(stopped.paid, false);
+      assert.equal(stopped.failed, true);
+      assert.equal(stopped.account.remaining, 0);
+    }
+  });
+
+  it("rejects unknown packs and prevents an idempotency key from selecting another pack", async t => {
+    const f = await fixture(t);
+    const cookie = await f.guest();
+    for (const packId of ["", null, "unknown", ["pro"], 75, "__proto__"]) {
+      assert.equal((await f.post("checkout", { requestId: randomUUID(), packId }, cookie)).status, 400);
+    }
+    const key = randomUUID();
+    const session = await f.checkout(cookie, key, "plus");
+    assert.equal((await f.post("checkout", { requestId: key, packId: "pro" }, cookie)).status, 409);
+    session.payment_status = "paid";
+    assert.equal((await f.webhook(session)).status, 200);
+    assert.equal((await f.post("checkout", { requestId: key }, cookie)).status, 409);
+    assert.equal(f.creates.length, 1);
+    assert.equal((await f.state(cookie)).account?.remaining, 30);
+  });
+
+  it("fails closed on missing, ambiguous, or mismatched Stripe catalog entries", async t => {
+    const f = await fixture(t);
+    const cookie = await f.guest();
+    const price = f.prices[2];
+    const checkout = () => f.post("checkout", { requestId: randomUUID(), packId: "pro" }, cookie);
+    for (const change of [
+      { lookup_key: "missing" }, { active: false }, { livemode: false }, { currency: "eur" }, { type: "recurring" },
+      { unit_amount: 990 }, { metadata: { app: "other", images: "75" } }, { metadata: { app: "guitarcanvas", images: "30" } },
+    ]) {
+      f.prices[2] = { ...price, ...change };
+      assert.equal((await checkout()).status, 503);
+    }
+    f.prices[2] = price;
+    f.prices.push({ ...price, id: "price_duplicate" });
+    assert.equal((await checkout()).status, 503);
+    assert.equal(f.creates.length, 0);
+    assert.equal(await f.db.prepare("SELECT COUNT(*) AS n FROM paid_orders").first("n"), 0);
+  });
+
+  it("checks the paid session against the saved order even after a catalog change", async t => {
+    const f = await fixture(t);
+    const cookie = await f.guest();
+    const session = await f.checkout(cookie, randomUUID(), "pro");
+    session.payment_status = "paid";
+    session.metadata!.credits = "30";
+    assert.equal((await f.webhook(session)).status, 400);
+    session.metadata!.credits = "75";
+    session.metadata!.pack_id = "plus";
+    assert.equal((await f.webhook(session)).status, 400);
+    session.metadata!.pack_id = "pro";
+    session.line_items!.data[0].price!.id = "price_plus";
+    assert.equal((await f.webhook(session)).status, 400);
+    session.line_items!.data[0].price!.id = "price_pro";
+    session.amount_total = 2990;
+    assert.equal((await f.webhook(session)).status, 400);
+    assert.equal((await f.state(cookie)).account?.remaining, 0);
+    session.amount_total = 4990;
+    f.prices[2].active = false;
+    assert.equal((await f.webhook(session)).status, 200);
+    assert.equal((await f.state(cookie)).account?.remaining, 75);
+  });
+
+  it("keeps usage and proportional refund holds isolated across mixed packs", async t => {
+    const f = await fixture(t);
+    const cookie = await f.guest();
+    const plus = await f.paid(cookie, "plus");
+    const made = await (await f.post("generate", input(), cookie)).json() as { design: PaidDesign };
+    const pro = await f.paid(cookie, "pro");
+    await f.paid(cookie, "starter");
+    assert.equal((await f.state(cookie)).account?.remaining, 110);
+    const plusId = plus.payment_intent as string;
+    const proId = pro.payment_intent as string;
+    f.refunds.set(plusId, [{ amount: 1495, status: "succeeded" }]);
+    await f.webhook({ payment_intent: plusId }, "refund.updated");
+    assert.equal((await f.state(cookie)).account?.remaining, 95); // 15 - 1 spent + 75 + 6
+    f.refunds.set(proId, [{ amount: 2495, status: "pending" }]);
+    await f.webhook({ payment_intent: proId }, "refund.created");
+    assert.equal((await f.state(cookie)).account?.remaining, 57); // 37.5 rounds down to 37
+    f.refunds.set(proId, [{ amount: 2495, status: "failed" }]);
+    await f.webhook({ payment_intent: proId }, "refund.failed");
+    assert.equal((await f.state(cookie)).account?.remaining, 95);
+    f.refunds.set(plusId, [{ amount: 1495, status: "succeeded" }, { amount: 1495, status: "succeeded" }]);
+    await f.webhook({ payment_intent: plusId }, "charge.refunded");
+    await f.webhook(plus);
+    assert.equal((await f.state(cookie)).account?.remaining, 81);
+    assert.equal((await f.get(`artwork/${made.design.id}`, cookie)).status, 200);
+    f.refunds.set(proId, [{ amount: 4990, status: "succeeded" }]);
+    assert.equal((await f.post("generate", input(), cookie)).status, 200); // Missing webhook, spend from Starter instead.
+    assert.equal((await f.state(cookie)).account?.remaining, 5);
   });
 
   it("grants exactly six after verified payment across concurrent callbacks and return-page retries", async t => {

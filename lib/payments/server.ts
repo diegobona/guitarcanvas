@@ -2,7 +2,7 @@ import Stripe from "stripe";
 import { authRequired, beginGoogleLogin, readIdentity } from "../auth/server";
 import { HttpError, assertSameOrigin, json, parseReference, readJson, type AiEnv } from "../ai/server";
 import { designStyles, type DesignStyle } from "../ai/contracts";
-import { designPackImageCount, designPackOffer } from "../ai/offer";
+import { designPacks, type DesignPack } from "../ai/offer";
 import { generateArtwork } from "../ai/provider";
 import { buildArtworkPrompt } from "../ai/prompts";
 import { studioReturnPath } from "../seo/pages";
@@ -101,33 +101,57 @@ function requestId(input: Record<string, unknown>) {
   if (typeof input.requestId !== "string" || !idPattern.test(input.requestId)) throw new HttpError(400, "REQUEST_ID", "Please retry from the designer.");
   return input.requestId;
 }
+async function checkoutPrice(client: Stripe, env: PaymentEnv, pack: DesignPack) {
+  const mismatch = new HttpError(503, "PRICE", "Checkout pricing needs attention.");
+  let price: Stripe.Price;
+  if (pack.id === "starter") {
+    // Keep the original configured price for existing installations and old clients.
+    price = await client.prices.retrieve(env.STRIPE_PRICE_ID!);
+    if (price.id !== env.STRIPE_PRICE_ID) throw mismatch;
+  } else {
+    const result = await client.prices.list({ lookup_keys: [pack.lookupKey], limit: 2 });
+    if (result.has_more || result.data.length !== 1) throw mismatch;
+    price = result.data[0];
+    if (price.lookup_key !== pack.lookupKey || price.metadata?.app !== "guitarcanvas"
+      || price.metadata.images !== String(pack.images)) throw mismatch;
+  }
+  if (!price.active || price.type !== "one_time" || price.currency !== pack.currency.toLowerCase()
+    || price.unit_amount !== pack.amountCents || price.livemode !== (env.STRIPE_EXPECT_LIVE === "true")) throw mismatch;
+  return price;
+}
 async function checkout(request: Request, env: PaymentEnv) {
   if (!enabled(env, request)) throw new HttpError(503, "SALES_CLOSED", "Checkout is temporarily unavailable. Please try again shortly.");
   const owner = await requireGuest(request, env);
   const input = await readJson(request);
   const key = requestId(input);
+  const packId = input.packId === undefined ? "starter" : input.packId;
+  const pack = designPacks.find(p => p.id === packId);
+  if (!pack) throw new HttpError(400, "PACK", "Choose a valid image pack.");
   const client = stripe(env);
   const merchant = await client.accounts.retrieve(null);
   if (merchant.id !== env.STRIPE_ACCOUNT_ID || !merchant.charges_enabled) throw new HttpError(503, "MERCHANT", "Checkout is temporarily unavailable.");
-  const price = await client.prices.retrieve(env.STRIPE_PRICE_ID!);
-  if (!price.active || price.type !== "one_time" || price.currency !== "usd" || price.unit_amount !== designPackOffer.amountCents || price.livemode !== (env.STRIPE_EXPECT_LIVE === "true")) throw new HttpError(503, "PRICE", "Checkout pricing needs attention.");
+  const price = await checkoutPrice(client, env, pack);
   const now = Date.now();
   const id = crypto.randomUUID();
   await env.AI_DB.prepare("INSERT INTO paid_orders(id,guest_id,request_id,price_id,amount,currency,credits,livemode,status,created_at) VALUES(?,?,?,?,?,'usd',?,?,'creating',?) ON CONFLICT(guest_id,request_id) DO NOTHING")
-    .bind(id, owner.id, key, price.id, designPackOffer.amountCents, designPackImageCount, Number(price.livemode), now).run();
+    .bind(id, owner.id, key, price.id, pack.amountCents, pack.images, Number(price.livemode), now).run();
   const order = await env.AI_DB.prepare("SELECT * FROM paid_orders WHERE guest_id=? AND request_id=?").bind(owner.id, key).first<Order>();
   if (!order) throw new HttpError(503, "ORDER", "Could not prepare your order.");
+  if (order.price_id !== price.id || order.credits !== pack.images || order.amount !== pack.amountCents
+    || order.currency !== price.currency || Boolean(order.livemode) !== price.livemode) {
+    throw new HttpError(409, "REQUEST_CONFLICT", "This checkout was started for a different pack. Please try again.");
+  }
   if (order.status === "paid") return json({ paid: true });
   if (["expired", "failed"].includes(order.status)) throw new HttpError(409, "CHECKOUT_EXPIRED", "This checkout expired. Start a new purchase.");
   if (order.checkout_url) return json({ url: order.checkout_url });
   const returnUrl = new URL(request.url).origin + studioReturnPath(input.returnPath);
   const session = await client.checkout.sessions.create({
     mode: "payment", line_items: [{ price: order.price_id, quantity: 1 }], client_reference_id: order.id,
-    metadata: { order_id: order.id, app: "guitarcanvas", scope: paymentScope(env), credits: String(designPackImageCount) },
+    metadata: { order_id: order.id, app: "guitarcanvas", scope: paymentScope(env), pack_id: pack.id, credits: String(order.credits) },
     success_url: `${returnUrl}?checkout=success&session_id={CHECKOUT_SESSION_ID}`, cancel_url: `${returnUrl}?checkout=cancelled`,
     adaptive_pricing: { enabled: false },
     integration_identifier: "guitarcanvas-hosted-cmqzbwte",
-    custom_text: { submit: { message: "6 AI images, generated one at a time. Digital files only. Your purchase is saved to your GuitarCanvas account." } },
+    custom_text: { submit: { message: `${order.credits} AI images, generated one at a time. Digital files only. Your purchase is saved to your GuitarCanvas account.` } },
   }, { idempotencyKey: `guitarcanvas-checkout-${order.id}` });
   if (!session.url) throw new HttpError(503, "CHECKOUT", "Could not open checkout.");
   await env.AI_DB.prepare("UPDATE paid_orders SET checkout_id=?, checkout_url=?, status=CASE WHEN status='creating' THEN 'pending' ELSE status END WHERE id=? AND (checkout_id IS NULL OR checkout_id=?)")
@@ -150,7 +174,6 @@ async function syncRefunds(order: Order, session: Stripe.Checkout.Session, env: 
       (SELECT ${allowance} FROM paid_orders o WHERE o.id=?) <= (SELECT COUNT(*) FROM paid_generations WHERE order_id=? AND status='complete')`)
       .bind("This purchase was refunded. No image credit was used.", checkedAt, order.id, order.id, order.id),
   ]);
-  return refunded < order.amount;
 }
 
 // Both signed webhooks and the authenticated return path use this idempotent fulfillment.
@@ -159,20 +182,23 @@ async function fulfill(sessionId: string, env: PaymentEnv, owner?: Guest) {
   const order = await env.AI_DB.prepare("SELECT * FROM paid_orders WHERE id=?").bind(session.metadata?.order_id ?? "").first<Order>();
   if (!order || (owner && order.guest_id !== owner.id)) throw new HttpError(404, "ORDER", "Order not found in your account.");
   const items = session.line_items?.data;
+  // Sessions opened before pack selection had only the original Starter offer.
+  const packId = session.metadata?.pack_id ?? "starter";
+  const pack = designPacks.find(p => p.id === packId);
   if (session.mode !== "payment" || session.livemode !== Boolean(order.livemode) || session.livemode !== (env.STRIPE_EXPECT_LIVE === "true") || session.client_reference_id !== order.id
     || (order.checkout_id && order.checkout_id !== session.id) || session.metadata?.app !== "guitarcanvas" || session.metadata?.scope !== paymentScope(env)
+    || pack?.images !== order.credits || session.metadata.credits !== String(order.credits)
     || session.currency !== order.currency || session.amount_total !== order.amount
     || items?.length !== 1 || session.line_items?.has_more || items[0].price?.id !== order.price_id || items[0].quantity !== 1) {
     throw new HttpError(400, "PAYMENT_MISMATCH", "Payment details do not match this order.");
   }
   if (session.payment_status !== "paid") {
     if (session.status === "expired") await env.AI_DB.prepare("UPDATE paid_orders SET status='expired' WHERE id=? AND status IN ('creating','pending')").bind(order.id).run();
-    return false;
+    return;
   }
-  const usable = await syncRefunds(order, session, env);
+  await syncRefunds(order, session, env);
   await env.AI_DB.prepare("UPDATE paid_orders SET status='paid', checkout_id=?, paid_at=COALESCE(paid_at,?) WHERE id=? AND (checkout_id IS NULL OR checkout_id=?)")
     .bind(session.id, Date.now(), order.id, session.id).run();
-  return usable;
 }
 
 async function refundEvent(object: Stripe.Refund | Stripe.Charge, env: PaymentEnv) {
@@ -191,9 +217,13 @@ async function confirm(request: Request, env: PaymentEnv) {
   if (typeof input.sessionId !== "string" || !/^cs_(live|test)_[A-Za-z0-9]+$/.test(input.sessionId)) throw new HttpError(400, "CHECKOUT", "Invalid checkout reference.");
   const order = await env.AI_DB.prepare("SELECT id FROM paid_orders WHERE guest_id=? AND checkout_id=?").bind(owner.id, input.sessionId).first();
   if (!order) throw new HttpError(404, "ORDER", "Order not found in this browser.");
-  const paid = await fulfill(input.sessionId, env, owner);
-  const refund = await env.AI_DB.prepare("SELECT refund_amount,amount FROM paid_orders WHERE guest_id=? AND checkout_id=?").bind(owner.id, input.sessionId).first<{refund_amount: number; amount: number}>();
-  return json({ paid, refunded: Boolean(refund && refund.refund_amount >= refund.amount), account: await account(owner, env) });
+  await fulfill(input.sessionId, env, owner);
+  const result = await env.AI_DB.prepare("SELECT status,refund_amount,amount FROM paid_orders WHERE id=?")
+    .bind(order.id).first<{status: string; refund_amount: number; amount: number}>();
+  if (!result) throw new HttpError(404, "ORDER", "Order not found in your account.");
+  const refunded = result.refund_amount >= result.amount;
+  const failed = result.status === "failed" || result.status === "expired";
+  return json({ paid: result.status === "paid" && !refunded, failed, refunded, account: await account(owner, env) });
 }
 
 // Called only by the loopback development runner, never exposed as a Pages API route.

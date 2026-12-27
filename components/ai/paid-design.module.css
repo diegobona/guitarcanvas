@@ -4,6 +4,10 @@
 .primary:disabled { opacity: .55; cursor: wait; }
 .balance { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 5px; font-size: .875rem; }
 .balance span, .note { color: var(--muted); font-size: .75rem; line-height: 1.5; }
+.controls .savings { color: #7de2af; font-weight: 650; }
+.more { padding: 3px 0; margin-block: -3px; border: 0; background: transparent; color: var(--accent); font-size: .8125rem; font-weight: 650; }
+.more:hover { text-decoration: underline; text-underline-offset: 3px; }
+.controls .primary { padding-inline: 8px; font-size: .9375rem; }
 .note { margin: 0; }
 .thumbnails { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; max-height: 230px; overflow: auto; }
 .thumbnails button { padding: 3px; border: 2px solid transparent; border-radius: 7px; background: var(--panel); cursor: pointer; }

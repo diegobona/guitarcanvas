@@ -94,7 +94,7 @@ describe("calibrated sample guitars", () => {
     // Mismatched pickup layouts do not match the calibrated hardware photo
     assert.equal(findExactSampleGuitar("strat", "sss", false), null);
     assert.equal(findExactSampleGuitar("strat", "hh", false), null);
-    assert.equal(findExactSampleGuitar("tele", "tele-humbucker", false), null);
+    assert.equal(findExactSampleGuitar("tele", "neck-hb", false), null);
     assert.equal(
       findExactSampleGuitar("strat", "hss", false)?.id,
       "strat-sunburst",

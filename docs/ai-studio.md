@@ -1,18 +1,18 @@
 # AI pickguard studio
 
-The existing static Next.js site remains on Cloudflare Pages. Pages Functions under `functions/api/ai` provide the server-side image API. Paid AI generation uses the separate `/api/payments` backend described below. The AI designer homepage and live Stripe checkout are published as of 2026-12-03. Production sales and paid generation are enabled; a real charged payment followed by six-image generation and downloads still needs end-to-end verification.
+GuitarCanvas runs as a static Next.js export on Cloudflare Pages. Pages Functions under `functions/api/ai` serve the legacy image API. Paid generation uses `/api/payments` and Stripe Checkout.
 
 The homepage opens directly in the AI designer. Main navigation contains AI design (home) and Design pack; Free preview is hidden from navigation. The previous `/ai-design/` URL remains a compatible alias with a homepage canonical. The original finish visualizer remains available at `/pickguard-visualizer/` for existing links and guides.
 
 ## Paid generation
 
-`functions/api/payments/[[path]].ts` serves the guest Checkout, payment verification, paid image ledger and private artwork endpoints. The product is USD 9.90 once for 6 successful AI images. Each click generates exactly one image and uses one credit on success, including the first click after purchase. Users can change the prompt or style between generations, or explicitly refine a selected design. No automatic batch is started. Failures release reservations. Changing shape, layout or placement and downloading existing artwork use no image credit.
+`functions/api/payments/[[path]].ts` serves Checkout, payment verification, the paid image ledger and private artwork. The studio offers three one-time USD packs in a single dialog. Starter costs $9.90 for 6 images, Plus costs $29.90 for 30, and Pro costs $49.90 for 75. Savings compare unrounded per-image prices with Starter. Each successful generation or refinement spends one credit. Failures release reservations. Changing shape, layout or placement and downloading existing artwork use no credits.
 
 The provider is the approved AiBodyEditor gateway at `https://api.tu-zi.com/v1beta/models/nano-banana-2:generateContent`, with 4K output and no automatic paid retries. Each request sends the prompt/style and optional artwork reference; refinement sends an owned previous result. Guitar mockup photos stay in the browser.
 
-The homepage form creates a guest using a random persistent HttpOnly, SameSite=Lax cookie (Secure on HTTPS, scoped to `/api/payments`). Only its SHA-256 digest is stored, namespaced by Stripe live/test mode. No Google account, password, email recovery, or cross-device recovery is included. The cookie lasts one year and renews on status checks; clearing it loses access. The UI explains this before purchase. Keep the local `build/local-ai/payment-state` directory when restarting the development server: it contains local orders and generated files, including real purchases made on localhost.
+Production uses Google login before checkout. Orders and images belong to the signed-in account. The guest cookie flow remains available only where Google login is disabled.
 
-Checkout uses the server-configured price, expected merchant account, quantity and USD 990 total. Both the return endpoint and signature-verified webhook retrieve the Checkout Session from Stripe and validate order, amount, price, quantity and mode. A browser's paid flag or redirect URL grants nothing. The same order can be fulfilled once, including concurrent webhook/return attempts. Signed `checkout.session.completed` and `checkout.session.async_payment_succeeded` events fulfill only `payment_status=paid`; failed/expired events do not undo already-paid orders.
+The client sends a pack ID and a per-pack retry key. An omitted ID selects Starter for older clients. The server checks the merchant, one-time Stripe price, mode, USD amount and quantity, then saves the price ID, amount and credits in the order. Webhooks and the authenticated return endpoint retrieve the canonical Checkout Session and verify the line item and metadata against that order. Older Starter sessions may omit `pack_id`. Paid sessions grant credits once, including concurrent return and webhook delivery. Unpaid, failed and expired sessions grant nothing. Refunds affect only the corresponding order.
 
 D1 reserves each image atomically against all paid credits; a unique pending-image index prevents concurrent generation per guest. Successful results are stored privately in R2 before settling the credit. A five-minute stale reservation is released with a fencing check that discards late results. Paid previews, originals and refinements always check the owning cookie. The browser shows remaining images and saved designs; selecting a design updates the main pickguard preview and existing PNG/PDF/ZIP exports.
 
@@ -22,7 +22,7 @@ The old `/api/ai/session`, `/generate`, and `/revise` write routes remain closed
 
 Public sales require `PAYMENTS_ENABLED=true`, `AI_ENABLED=true`, a positive `AI_DAILY_IMAGE_LIMIT`, D1/R2, the image API key, `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`, `STRIPE_ACCOUNT_ID`, `STRIPE_EXPECT_LIVE`, and `STRIPE_WEBHOOK_SECRET`. Stripe secrets must never be public frontend variables. The old static checkout URL and manual business email do not authorize AI generation; the design-pack page directs customers to the designer's server-created checkout.
 
-The current user-authorized integration uses **live Stripe**, not a sandbox. `.dev.vars` holds the existing live key and live price. `npm run stripe:setup` verifies the expected account and idempotently creates/reuses the USD 9.90 price. See `docs/research/2026-12-03-stripe-readiness.md` for IDs and verification status.
+The existing `npm run stripe:setup` bootstraps Starter using `STRIPE_PRICE_ID`. Plus and Pro use the Stripe lookup keys `guitarcanvas_design_pack_usd_2990_v1` and `guitarcanvas_design_pack_usd_4990_v1`. Both prices require metadata `app=guitarcanvas` and `images=30` or `images=75`. Apply `0005_design_pack_tiers.sql` in a single D1 migration before deploying this code. It preserves order IDs and foreign keys and enforces all three allowed amount and credit pairs.
 
 `npm run dev:ai` runs the same payment handler under Miniflare, with persistent local D1/R2. Localhost verifies Checkout on return and reconciles pending orders against Stripe every 30 seconds, so a closed checkout tab does not lose fulfillment. This polling capability exists only in the loopback development runner, not in the public Pages route. It lets local live payment testing proceed without a public webhook or Stripe CLI permissions. The local runner can also receive signed events at `/api/payments/webhook` if a valid local forwarding secret is configured.
 
@@ -36,7 +36,7 @@ Migration `0003_payment_refunds.sql` attributes usage to individual purchases an
 
 The client refreshes a guest balance every 15 seconds while visible and on window focus. Existing tabs need one reload to receive this client update. The production refund repair was verified in Edge: zero remaining credits, four retained designs, and download controls visible. Fifteen payment/refund regression tests pass. Release: `https://7e15465e.guitarcanvas-6et.pages.dev`.
 
-### Requested Google login — pending configuration
+### Google login
 
 Google sign-in is required before new purchases and paid generation. `GOOGLE_AUTH_ENABLED=true` enables the server-side gate. Configure `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` as encrypted Pages secrets, with the exact authorized redirect URI `https://guitarcanvas.net/api/auth/google/callback` (local testing: `http://127.0.0.1:4317/api/auth/google/callback`). Use a Google OAuth Web application client. English double quotes in `.dev.vars` are valid.
 
@@ -58,7 +58,7 @@ Production configuration for the existing `guitarcanvas` Pages project:
 - Pages Functions are built from `functions/api/ai` and `functions/api/payments` alongside the static site.
 - `wrangler.jsonc` sets compatibility date `2026-12-02`, `nodejs_compat`, the `AI_DB` D1 database and private `AI_IMAGES` R2 bucket.
 - Public runtime settings: `AI_ENABLED=false`, `AI_DAILY_IMAGE_LIMIT=0`, `OPENAI_BASE_URL=https://api.tu-zi.com/v1`. These provide defense in depth in addition to the server's purchase gate. The API key and session secret remain server secrets described above.
-- Preview deployments disable AI generation and payment collection and have no production D1/R2 bindings. Production accepts live $9.90 purchases for six image credits.
+- Preview deployments disable AI generation and payment collection and have no production D1/R2 bindings. Production accepts all three live packs.
 
 ### Fast image previews
 

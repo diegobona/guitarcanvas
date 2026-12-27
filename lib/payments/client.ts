@@ -1,5 +1,6 @@
 import type { PaymentStatus, PaidAccount, PaidDesign } from "./contracts";
 import type { DesignStyle } from "../ai/contracts";
+import type { DesignPackId } from "../ai/offer";
 
 export class PaymentError extends Error {
   constructor(message: string, public code: string) { super(message); }
@@ -22,6 +23,6 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
 export const readPaymentStatus = () => request<PaymentStatus>("status");
 export const openGoogleLogin = () => request<{ url: string }>("login", { returnPath: window.location.pathname });
 export const prepareGuest = () => request("guest", {});
-export const openCheckout = (requestId: string) => request<{ url?: string; paid?: boolean }>("checkout", { requestId, returnPath: window.location.pathname });
-export const confirmPayment = (sessionId: string) => request<{ paid: boolean; refunded?: boolean; account: PaidAccount }>("confirm", { sessionId });
+export const openCheckout = (requestId: string, packId: DesignPackId) => request<{ url?: string; paid?: boolean }>("checkout", { requestId, packId, returnPath: window.location.pathname });
+export const confirmPayment = (sessionId: string) => request<{ paid: boolean; failed: boolean; refunded: boolean; account: PaidAccount }>("confirm", { sessionId });
 export const generatePaidDesign = (body: { requestId: string; prompt: string; style: DesignStyle; referenceDataUrl?: string; sourceId?: string }) => request<{ design: PaidDesign; account: PaidAccount }>("generate", body);

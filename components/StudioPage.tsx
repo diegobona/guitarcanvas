@@ -4,7 +4,7 @@ import { PickguardVisualizer } from "@/components/pickguard/PickguardVisualizer"
 import { designPackGenerationSummary, designPackPrice } from "@/lib/ai/offer";
 
 export const studioDescription =
-  `Preview pickguard finishes on your guitar and describe your own AI artwork. Create 6 AI images for ${designPackPrice} and download your digital design files.`;
+  `Preview pickguard finishes on your guitar. Create AI artwork and download your digital design files with image packs starting at ${designPackPrice}.`;
 
 const visualizerHighlights = [
   "Works with standalone pickguard images or guitar photos that include a pickguard.",
@@ -44,7 +44,7 @@ export function StudioPage() {
         <div>
           <h2 id="offer-title">Your prompt. Your pickguard art.</h2>
           <p>{designPackGenerationSummary} Digital downloads included.</p>
-          <p><Link href="/#design-pack-samples">{designPackPrice} per design pack</Link> · One-time purchase. No subscription.</p>
+          <p><Link href="/#design-pack-samples">Packs from {designPackPrice}</Link> · One-time purchase. No subscription.</p>
         </div>
         <Link href="/" className="offer-link">Describe your design <ArrowUpRight size={18} aria-hidden="true" /></Link>
       </section>

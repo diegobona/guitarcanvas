@@ -3,7 +3,7 @@ import { AiDesignStudio } from "@/components/ai/AiDesignStudio";
 import { designPackPrice } from "@/lib/ai/offer";
 
 const title = "Custom Guitar Pickguard Designer & Visualizer | GuitarCanvas";
-const description = `Design a custom guitar pickguard with AI: upload a guitar photo, try finishes, download print-ready files for ${designPackPrice} — then take them to any pickguard maker.`;
+const description = `Design a custom guitar pickguard with AI. Try finishes on your guitar photo and download files for your maker. Image packs start at ${designPackPrice}.`;
 
 export const metadata: Metadata = {
   title: { absolute: title },

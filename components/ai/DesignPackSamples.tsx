@@ -1,6 +1,5 @@
 import Image from "next/image";
 import { ArrowUpRight, Download } from "lucide-react";
-import { designPackPrice } from "@/lib/ai/offer";
 import type { PickguardFamily } from "@/lib/seo/pages";
 import styles from "./design-pack-samples.module.css";
 
@@ -18,7 +17,7 @@ export function DesignPackSamples({ family }: { family?: PickguardFamily }) {
   return (
     <section className={styles.samples} id="design-pack-samples" aria-labelledby="samples-title">
       <header className={styles.header}>
-        <h2 id="samples-title" className={styles.title}>Inside the {designPackPrice} design pack</h2>
+        <h2 id="samples-title" className={styles.title}>Inside every design pack</h2>
         <p>Explore the sample files for <em>Afterglow</em>, a sunset and ocean waves on a {shape} guard.</p>
       </header>
 

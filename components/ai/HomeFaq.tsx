@@ -1,3 +1,4 @@
+import { designPackPrice, designPacks, formatUsd } from "@/lib/ai/offer";
 import styles from "./home-faq.module.css";
 
 export type FaqItem = {
@@ -5,6 +6,10 @@ export type FaqItem = {
   question: string;
   answer: string;
 };
+
+const packOptions = new Intl.ListFormat("en", { type: "disjunction" }).format(
+  designPacks.map(pack => `${pack.images} images for ${formatUsd(pack.amountCents)}`),
+);
 
 export const FAQ_ITEMS: readonly FaqItem[] = [
   {
@@ -29,13 +34,13 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
     id: "design-without-drawing",
     question: "How do I design a pickguard if I can't draw?",
     answer:
-      "Describe the look in plain words or pick a finish, and the AI generates six artwork options. You can change the prompt or style before each generation; no drawing skills needed.",
+      "Describe the look in plain words or pick a finish. Generate one image at a time, then change the prompt or style to try a different look. Each successful generation or refinement uses one credit.",
   },
   {
     id: "ai-tool-for-pickguards",
     question: "Is there an AI tool that designs guitar pickguards?",
     answer:
-      "GuitarCanvas does: upload a guitar photo, try finishes, download print-ready files for $9.90 once. 24 shapes, right- or left-handed, with a live preview on a real guitar.",
+      `Yes. GuitarCanvas lets you preview 24 pickguard shapes on a guitar photo, try finishes and download artwork for your maker. One-time image packs start at ${designPackPrice}.`,
   },
   {
     id: "fit-and-screw-holes",
@@ -47,14 +52,14 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
     id: "digital-file-only",
     question: "Is GuitarCanvas a physical pickguard or just a design file?",
     answer:
-      "Digital file only: one-time $9.90 for six images, no subscription. Manufacturing and shipping are paid to your maker separately.",
+      `GuitarCanvas provides digital files only. Choose ${packOptions}. Each pack is a one-time purchase with no subscription. You pay your maker separately for manufacturing and shipping.`,
   },
 ];
 
 export function HomeFaq({ guitar }: { guitar?: string }) {
   const faqItems = guitar ? FAQ_ITEMS.map(item => item.id === "ai-tool-for-pickguards" ? {
     ...item,
-    answer: `GuitarCanvas lets you design a ${guitar}-style pickguard, preview it on a guitar photo, and download artwork files for a one-time payment of $9.90. You can choose a pickup layout and right- or left-handed orientation.`,
+    answer: `GuitarCanvas lets you design a ${guitar}-style pickguard, preview it on a guitar photo and download artwork for your maker. You can choose a pickup layout and right- or left-handed orientation. One-time image packs start at ${designPackPrice}.`,
   } : item) : FAQ_ITEMS;
   const faqJsonLd = {
     "@context": "https://schema.org",
