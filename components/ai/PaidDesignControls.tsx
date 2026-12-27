@@ -109,8 +109,8 @@ export function PaidDesignControls({ prompt, style, referenceDataUrl, disabled, 
         if (result.paid || result.refunded || result.failed) {
           setPendingPayment(null);
           setMessage(result.failed ? "Payment did not complete. You can choose a pack and try again." :
-            result.refunded ? "This purchase has been refunded. Its unused credits are no longer available." :
-              "Payment confirmed. You can now generate your designs.");
+            result.refunded ? "This purchase was refunded. Unused images from this pack are no longer available." :
+              "Payment confirmed. Your image pack is ready.");
           const url = new URL(window.location.href);
           url.searchParams.delete("checkout"); url.searchParams.delete("session_id");
           window.history.replaceState(null, "", url);
@@ -185,7 +185,7 @@ export function PaidDesignControls({ prompt, style, referenceDataUrl, disabled, 
       setMessage("Generating your design…");
       const result = await generatePaidDesign({ requestId: crypto.randomUUID(), prompt, style, referenceDataUrl, sourceId });
       acceptAccount(result.account);
-      if (result.design.status === "failed") throw new Error(result.design.error ?? "This image failed. No generation was charged.");
+      if (result.design.status === "failed") throw new Error(result.design.error ?? "Generation failed. No images were deducted.");
       if (result.design.status !== "complete") { setMessage("Your image is still generating. It will appear here when ready."); return; }
       selected.current = result.design.id; setSelectedId(result.design.id); onSelected(result.design);
       setMessage("Your design is ready. Choose a saved image to compare or download it.");
@@ -216,20 +216,20 @@ export function PaidDesignControls({ prompt, style, referenceDataUrl, disabled, 
           <button className={styles.more} type="button" aria-haspopup="dialog" disabled={cannotBuy} onClick={() => void showPacks()}>+ Get more</button>
           : <span className={styles.savings}>{savings}</span>}
       </div>
-      {account.refunded && <p className={styles.note}>Balance adjusted for refunds. Your saved designs are still available.</p>}
+      {account.refunded && <p className={styles.note}>Your remaining image count reflects refunds. Your saved designs are still available.</p>}
       {account.remaining > 0 || account.reserved ? <button className={styles.primary} type="button" disabled={disabled || busy || Boolean(opening || account.reserved)} onClick={() => void generate()}>
         {busy || account.reserved ? <LoaderCircle size={18} className={styles.spin} aria-hidden /> : <Sparkles size={18} aria-hidden />}
-        {busy || account.reserved ? "Generating…" : refine ? "Refine selected design · 1 credit" : "Generate 1 image · 1 credit"}
+        {busy || account.reserved ? "Generating…" : refine ? "Refine design · 1 image" : "Generate 1 image"}
       </button> : buyButton}
       {complete.length > 0 && <>
         <div className={styles.thumbnails} aria-label="Your paid designs">{complete.map((design, i) => <button type="button" key={design.id} aria-label={`View saved design ${complete.length - i}`} aria-pressed={selectedId === design.id} disabled={busy} onClick={() => { selected.current = design.id; setSelectedId(design.id); onSelected(design); }}><img src={design.previewUrl ?? design.imageUrl} alt={`Saved artwork ${complete.length - i}`} /></button>)}</div>
         <label className={styles.refine}><input type="checkbox" checked={refine} disabled={busy} onChange={e => setRefine(e.target.checked)} />Refine the selected image</label>
-        {refine && <p className={styles.note}>Describe your changes in the AI prompt. Uses 1 image.</p>}
+        {refine && <p className={styles.note}>Describe your changes in the AI prompt.</p>}
       </>}
     </> : <>
       {buyButton}
       <p className={styles.note}>{designPacks[0].images} images for {designPackPrice} · <span className={styles.savings}>{savings}</span></p>
-      <p className={styles.note}>One-time payment · No subscription</p>
+      <p className={styles.note}>One-time purchase · No subscription</p>
     </>}
     {message && <p className={styles.note} role="status">{message}</p>}
     {error && <p className={styles.error} role="alert">{error} <button type="button" onClick={() => void refresh().then(() => setError("")).catch(e => setError(e.message))}>Refresh status</button></p>}

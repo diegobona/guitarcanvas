@@ -25,7 +25,7 @@ export default function DesignPackPage() {
       <header className={styles.offer}>
         <div>
           <h1>AI pickguard <em>design packs</em></h1>
-          <p className={styles.lead}>Generate or refine one image at a time. Try different pickguard shapes and download your designs without using extra credits.</p>
+          <p className={styles.lead}>Each generation or refinement uses 1 image. Preview different pickguard shapes and download your designs at no extra cost.</p>
         </div>
         <ul className={styles.packs} aria-label="One-time image packs">
           {designPacks.map(pack => {
@@ -44,7 +44,7 @@ export default function DesignPackPage() {
             );
           })}
         </ul>
-        <p className={styles.terms}>One-time purchase · No subscription · Credits never expire</p>
+        <p className={styles.terms}>One-time purchase · No subscription · No expiration</p>
       </header>
       <DesignPackSamples />
       <MakerGuide />

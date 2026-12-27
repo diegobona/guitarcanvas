@@ -176,7 +176,12 @@ describe("Guest Stripe checkout and paid generation ledger", () => {
   it("gates anonymous/unpaid calls, rejects cross-origin writes, and never trusts browser payment claims", async t => {
     const f = await fixture(t); const cookie = await f.guest();
     assert.equal((await f.post("generate", input())).status, 401);
-    assert.equal((await f.post("generate", { ...input(), paid: true, remaining: 6 }, cookie)).status, 402);
+    const unpaid = await f.post("generate", { ...input(), paid: true, remaining: 6 }, cookie);
+    assert.equal(unpaid.status, 402);
+    const details = await unpaid.json() as { error: string; message: string };
+    assert.equal(details.error, "NO_CREDITS");
+    assert.match(details.message, /no images remaining/i);
+    assert.doesNotMatch(details.message, /credits?/i);
     const foreign = await f.mf.dispatchFetch(origin + "/api/payments/checkout", { method: "POST", headers: { Origin: "https://evil.test", "Content-Type": "application/json", Cookie: cookie }, body: "{}" });
     assert.equal(foreign.status, 403);
     assert.equal((await f.get("checkout", cookie)).status, 405);
@@ -414,7 +419,13 @@ describe("Guest Stripe checkout and paid generation ledger", () => {
     await began;
     await f.db.prepare("UPDATE paid_generations SET updated_at=? WHERE status='pending'").bind(Date.now() - 360_000).run();
     assert.equal((await f.state(cookie)).account?.remaining, 6);
-    release(); assert.equal((await pending).status, 409);
+    release();
+    const interrupted = await pending;
+    assert.equal(interrupted.status, 409);
+    const details = await interrupted.json() as { error: string; message: string };
+    assert.equal(details.error, "INTERRUPTED");
+    assert.match(details.message, /no images were deducted/i);
+    assert.doesNotMatch(details.message, /credits?/i);
     assert.equal((await f.bucket.list()).objects.length, 0);
     assert.equal((await f.state(cookie)).account?.remaining, 6);
   });

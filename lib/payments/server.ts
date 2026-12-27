@@ -67,7 +67,7 @@ function publicDesign(row: Generation): PaidDesign {
 }
 async function releaseStale(owner: Guest, env: PaymentEnv) {
   await env.AI_DB.prepare("UPDATE paid_generations SET status='failed', error=?, updated_at=? WHERE guest_id=? AND status='pending' AND updated_at<?")
-    .bind("This request was interrupted. No generation was charged. Try again.", Date.now(), owner.id, Date.now() - STALE_MS).run();
+    .bind("This request was interrupted. No images were deducted. Try again.", Date.now(), owner.id, Date.now() - STALE_MS).run();
 }
 // SQLite integer arithmetic rounds remaining entitlements down for partial refunds.
 const allowance = "CAST(o.credits * (o.amount-o.refund_amount) / o.amount AS INTEGER)";
@@ -172,7 +172,7 @@ async function syncRefunds(order: Order, session: Stripe.Checkout.Session, env: 
     env.AI_DB.prepare("UPDATE paid_orders SET payment_intent_id=?,refund_amount=?,refund_checked_at=? WHERE id=? AND refund_checked_at<=?").bind(paymentIntent, refunded, checkedAt, order.id, checkedAt),
     env.AI_DB.prepare(`UPDATE paid_generations SET status='failed',error=?,updated_at=? WHERE order_id=? AND status='pending' AND
       (SELECT ${allowance} FROM paid_orders o WHERE o.id=?) <= (SELECT COUNT(*) FROM paid_generations WHERE order_id=? AND status='complete')`)
-      .bind("This purchase was refunded. No image credit was used.", checkedAt, order.id, order.id, order.id),
+      .bind("This purchase was refunded. This request didn’t use any images.", checkedAt, order.id, order.id, order.id),
   ]);
 }
 
@@ -319,7 +319,7 @@ async function generate(request: Request, env: PaymentEnv) {
       ${allowance} > (SELECT COUNT(*) FROM paid_generations g WHERE g.order_id=o.id AND g.status IN ('pending','complete'))
       ORDER BY o.created_at,o.id LIMIT 1 RETURNING *`).bind(id, owner.id, key, fingerprint, prompt, style, sourceId, now, now, owner.id).first<Generation>();
   } catch { throw new HttpError(409, "BUSY", "Another image is generating. Wait for it to finish."); }
-  if (!reserved) throw new HttpError(402, "NO_CREDITS", "You have no generations remaining. Purchase another design pack to continue.");
+  if (!reserved) throw new HttpError(402, "NO_CREDITS", "You have no images remaining. Get another image pack to continue.");
   try {
     const completed = await env.AI_DB.prepare("SELECT COUNT(*) AS count FROM paid_generations WHERE guest_id=? AND status='complete'").bind(owner.id).first<{ count: number }>();
     const result = await generateArtwork({ apiKey: env.OPENAI_API_KEY, baseUrl: env.OPENAI_BASE_URL,
@@ -329,12 +329,12 @@ async function generate(request: Request, env: PaymentEnv) {
     const saved = await env.AI_DB.prepare("UPDATE paid_generations SET status='complete',image_key=?,updated_at=? WHERE id=? AND status='pending'").bind(imageKey, Date.now(), id).run();
     if (saved.meta.changes !== 1) {
       await env.AI_IMAGES.delete(imageKey);
-      throw new HttpError(409, "INTERRUPTED", "This request was interrupted. Your image credit has been returned.");
+      throw new HttpError(409, "INTERRUPTED", "This request was interrupted. No images were deducted.");
     }
     const final = await env.AI_DB.prepare("SELECT * FROM paid_generations WHERE id=?").bind(id).first<Generation>();
     return json({ design: publicDesign(final!), account: await account(owner, env) });
   } catch (error) {
-    const message = error instanceof HttpError ? error.message : "This image could not be generated. No generation was charged. Try again.";
+    const message = error instanceof HttpError ? error.message : "Generation failed. No images were deducted. Try again.";
     await env.AI_DB.prepare("UPDATE paid_generations SET status='failed',error=?,updated_at=? WHERE id=? AND status='pending'").bind(message, Date.now(), id).run();
     if (error instanceof HttpError) throw error;
     throw new HttpError(502, "GENERATION_FAILED", message);

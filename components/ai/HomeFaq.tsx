@@ -34,7 +34,7 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
     id: "design-without-drawing",
     question: "How do I design a pickguard if I can't draw?",
     answer:
-      "Describe the look in plain words or pick a finish. Generate one image at a time, then change the prompt or style to try a different look. Each successful generation or refinement uses one credit.",
+      "Describe the look in plain words or pick a finish. Change the prompt or style to try a different look. Each generation or refinement uses 1 image from your pack. Failed attempts don’t count.",
   },
   {
     id: "ai-tool-for-pickguards",

@@ -21,7 +21,7 @@ export function ImagePackDialog({ dialog, opening, error, disabled, onBuy }: Pro
       <h2 id="pack-title">Choose your image pack</h2>
       <p className={styles.summary} id="pack-summary">
         <span>One-time purchase · No subscription</span>
-        <span className={styles.validity}><Check size={15} strokeWidth={2.5} aria-hidden />Credits never expire</span>
+        <span className={styles.validity}><Check size={15} strokeWidth={2.5} aria-hidden />No expiration</span>
       </p>
       <div className={styles.options} aria-busy={Boolean(opening)}>
         {designPacks.map(pack => {
@@ -44,7 +44,7 @@ export function ImagePackDialog({ dialog, opening, error, disabled, onBuy }: Pro
         })}
       </div>
       {error && <p role="alert" className={styles.error}>{error}</p>}
-      <p className={styles.detail}>Each successful generation or refinement uses one credit. Savings are per image compared with Starter.</p>
+      <p className={styles.detail}>Each generation or refinement uses 1 image. Failed attempts don’t count. Savings are per image compared with Starter.</p>
       <p className={styles.secure}><LockKeyhole size={14} aria-hidden /> Secure checkout with Stripe</p>
     </div>
   </dialog>;
